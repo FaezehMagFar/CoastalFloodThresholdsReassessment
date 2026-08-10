@@ -1,2 +1,3 @@
-# CoastalFloodThresholdsReassessment
-Preview snapshot of the flood threshold evaluations coastal flood-risk pipeline
+# Flood Threshold Evaluations — Annual Report Preview
+
+This repository contains a preview snapshot of the coastal flood-risk assessment pipeline developed for the Flood Threshold Evaluations project, part of ongoing research on coastal flood exposure, cost, and threshold analysis. It includes the main analysis notebook (`flood_pipeline.ipynb`) and the plotting module (`plots.py`) used to generate the figures. This is a reference snapshot shared ahead of publication — the notebook depends on additional project modules (data loading, cost, and threshold logic) that are not included here, so it is not intended to run standalone.
