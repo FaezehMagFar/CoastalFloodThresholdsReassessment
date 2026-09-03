@@ -6848,7 +6848,12 @@
         const amount = divisor/units[0];
         return '$'+(amount === 1 ? '' : amount)+units[1];
       }
-      for (let exponent=0; exponent<=15; exponent+=1) {
+      // Center the 1-2-5 candidates on the required divisor.  The previous
+      // exponent floor of zero prevented sub-dollar axis units and flattened
+      // C(Z)p(Z) for blocks whose cost begins only near the KDE support limit.
+      const idealDivisor=value/target;
+      const centerExponent=Math.floor(Math.log10(idealDivisor));
+      for (let exponent=centerExponent-2; exponent<=centerExponent+2; exponent+=1) {
         [1,2,5].forEach(function(multiplier) {
           const divisor=multiplier*Math.pow(10,exponent);
           scales.push({
