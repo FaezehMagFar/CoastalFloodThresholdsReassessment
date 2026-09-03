@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "docs/**"
+      - "Scripts/REVA/**"
       - ".github/workflows/deploy-dashboard-pages.yml"
   workflow_dispatch:
 
