@@ -611,7 +611,7 @@ def build_risk_presentation_dashboard(
       <div class="risk-brand">
       <div class="risk-brand-copy">
       <div class="risk-panel-title">REVA block probabilistic risk</div>
-      <div class="risk-panel-subtitle">Conditional expected consequence by Census block and NOAA threshold range</div>
+      <div class="risk-panel-subtitle">City maps · <a href="assessment/index.html">17-state assessment</a></div>
       </div>
       <button type="button" id="risk-theme-toggle" aria-pressed="false" aria-label="Switch dashboard theme">&#9728; Light</button>
       </div>

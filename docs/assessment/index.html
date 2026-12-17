@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="REVA's 17-state assessment of modeled coastal flood consequences relative to the original project threshold surfaces.">
+  <title>REVA · 17-state coastal threshold assessment</title>
+  <link rel="stylesheet" href="regional.css">
+  <script src="data.js" defer></script>
+  <script src="regional.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to results</a>
+  <header class="site-header">
+    <nav class="wrap nav" aria-label="Dashboard navigation">
+      <a class="wordmark" href="index.html" aria-current="page">REVA <span>Regional assessment</span></a>
+      <div class="nav-links">
+        <a href="../index.html">City maps</a>
+        <a href="#block-lookup">Block lookup</a>
+        <a href="#methods">Methods &amp; data</a>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="wrap">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p class="eyebrow">Risk-Informed Coastal Flood Threshold Assessment</p>
+        <h1 id="title">Coastal threshold assessment</h1>
+        <p class="lead">Explore modeled direct flood consequences below and at or above the original Minor, Moderate, and Major project thresholds in 17 Atlantic and Gulf states.</p>
+        <p class="metadata">Hourly CORA · <span id="years">1979–2022</span> · <span id="version">December 16, 2026</span></p>
+      </div>
+      <aside class="notice" aria-label="Scientific status">
+        <span class="label">Preliminary · Datum not verified</span>
+        <p>The project files report elevations relative to MHHW, but their exact spatial tidal reference and epoch have not been verified. The thresholds are unchanged. These comparisons do not establish that a threshold is too high or too low.</p>
+      </aside>
+    </section>
+    <section aria-labelledby="results-heading">
+      <div class="section-head">
+        <div><p class="eyebrow">Coverage and comparisons</p><h2 id="results-heading">Regional results</h2></div>
+        <label class="region-field" for="region">Select a state or the full study area
+          <select id="region"><option value="all_17">All 17 states</option></select>
+        </label>
+      </div>
+      <noscript><p class="notice">Enable JavaScript to explore the state and block results. The datum and methodology notes below remain available.</p></noscript>
+      <p id="page-error" class="notice" role="alert" hidden>The regional data could not be loaded. Check that the assessment files are in the same folder.</p>
+      <div class="stats" id="statistics" aria-label="Study coverage"></div>
+      <p class="footnote" id="coverage-note" aria-live="polite"></p>
+      <div class="result-grid">
+        <section class="panel" aria-labelledby="share-heading">
+          <h3 id="share-heading">Share of consequence below each threshold</h3>
+          <p class="muted">All three categories use the same set of blocks. The dark bar reaches the lower hydraulic share bound; the lighter segment reaches the upper bound.</p>
+          <div class="plot-scale" aria-hidden="true"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+          <div id="share-chart" class="share-chart"></div>
+          <p class="footnote">This is the modeled consequence split, not a measure of warning accuracy or impact severity.</p>
+        </section>
+        <section class="panel" aria-labelledby="support-heading">
+          <h3 id="support-heading">Support by threshold</h3>
+          <p class="muted">Individual category counts on inventoried blocks. A block may support one category but not another.</p>
+          <div class="scroller">
+            <table>
+              <caption class="sr-only">Comparison support, missing inputs and datum matches for each threshold</caption>
+              <thead><tr><th scope="col">Category</th><th scope="col">Compared</th><th scope="col">Threshold gap</th><th scope="col">Datum verified</th></tr></thead>
+              <tbody id="category-support"></tbody>
+            </table>
+          </div>
+          <p id="gap-note" class="footnote"></p>
+        </section>
+      </div>
+      <section class="panel wide-panel" aria-labelledby="uncertainty-heading">
+        <h3 id="uncertainty-heading">Hydraulic bounds and hazard-sampling intervals</h3>
+        <p class="muted">Each hydraulic endpoint has its own 95% interval from 1,000 paired complete-year draws. These are not intervals for total uncertainty.</p>
+        <div class="scroller">
+          <table>
+            <caption class="sr-only">Below-threshold share with separate hazard-sampling intervals for each hydraulic bound</caption>
+            <thead><tr><th scope="col">Category</th><th scope="col">Lower share bound <span class="sub">and 95% sampling interval</span></th>
+              <th scope="col">Upper share bound <span class="sub">and 95% sampling interval</span></th></tr></thead>
+            <tbody id="share-intervals"></tbody>
+          </table>
+        </div>
+        <details>
+          <summary>View modeled amounts below and at or above each threshold</summary>
+          <p class="muted">USD as modeled; source price years are not harmonized. Amounts sum source-local conditional consequences over the common block subset. They are not annual damage or losses from one regional event.</p>
+          <div class="scroller">
+            <table>
+              <caption class="sr-only">Conditional consequence with the hazard-sampling interval, by side of threshold and hydraulic bound</caption>
+              <thead><tr><th scope="col">Category</th><th scope="col">Hydraulic bound</th><th scope="col">Below threshold</th><th scope="col">At or above</th></tr></thead>
+              <tbody id="amounts"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    </section>
+    <section class="panel wide-panel" aria-labelledby="coverage-heading">
+      <h2 id="coverage-heading">Coverage by state</h2>
+      <p class="muted">Select a state to view its results. “Common” means the block supports all three preliminary comparisons. A block without inventoried assets is not automatically a verified zero-loss block.</p>
+      <div class="scroller">
+        <table>
+          <caption class="sr-only">Census block and common comparison coverage by state</caption>
+          <thead><tr><th scope="col">Area</th><th scope="col">All blocks</th><th scope="col">Inventoried</th><th scope="col">Common</th><th scope="col">Common share of inventoried</th></tr></thead>
+          <tbody id="state-coverage"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="block-lookup" class="panel wide-panel" aria-labelledby="lookup-heading">
+      <h2 id="lookup-heading">Look up a Census block</h2>
+      <p class="muted">Use the full REVA export, <code>nominal_block_threshold_results.csv.gz</code> (or the uncompressed CSV), and its 15-digit Census GEOID. The file is read in this browser only; no data are uploaded or stored by this page.</p>
+      <form id="lookup-form">
+        <label for="block-file">REVA block results file
+          <input id="block-file" type="file" accept=".csv,.gz,application/gzip,text/csv" required>
+        </label>
+        <label for="block-id">15-digit Census GEOID
+          <input id="block-id" type="text" inputmode="numeric" pattern="[0-9]{15}" maxlength="15" placeholder="Include leading zeros" required>
+        </label>
+        <button id="lookup-button" type="submit">Find block</button>
+      </form>
+      <p id="lookup-message" role="status"></p>
+      <div id="block-results"></div>
+    </section>
+    <section id="methods" class="panel wide-panel" aria-labelledby="methods-heading">
+      <h2 id="methods-heading">Methods and interpretation</h2>
+      <div class="methods">
+        <div><h3>Hazard and exposure</h3><p>Non-detrended hourly CORA water levels for 1979–2022, conditional on hours above source-local mean higher high water (MHHW). Direct monetary consequences are aggregated to Census blocks within 19 study domains. Values cover structures, contents, vehicles, and documented interruption components. Population and welfare are separate.</p></div>
+        <div><h3>Bounds, not a single loss number</h3><p>The lower bound uses proven hydraulic connections; the upper bound allows physically possible connections. Complete-year resampling uses the same years for the two consequence portions and both hydraulic bounds. Terrain, damage functions, exposure, threshold reference, and impact criteria can add uncertainty not represented by the hazard intervals.</p></div>
+        <div><h3>Original thresholds</h3><p>Minor uses the original spatial HTF predictions. Moderate and Major use the original project bias-corrected 50th-percentile values. Comparisons are made separately. These are not substituted operational station-warning levels or proposed replacements.</p></div>
+        <div><h3>Evidence limits</h3><p>Missing terrain, model-depth support, or threshold assignments are labeled rather than set to zero. A modeled zero is not an observed absence of impacts. Datum matching and independent impact-severity evidence are needed for a threshold-performance verdict. No extrapolated historical probabilities or adaptation benefits are included here.</p></div>
+      </div>
+      <p class="footnote">The city maps are a separate analysis with different modeling choices, including the Boston reference Gaussian KDE. They are not part of the 17-state totals.</p>
+      <button id="download-summary" type="button" class="secondary">Download aggregate results CSV</button>
+    </section>
+  </main>
+  <footer class="wrap footer">REVA · Atlantic and Gulf coastal study domains</footer>
+</body>
+</html>

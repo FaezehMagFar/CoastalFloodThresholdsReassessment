@@ -1,0 +1,103 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+const zlib = require("node:zlib");
+const app = require("../docs/assessment/regional.js");
+
+const dir = path.join(__dirname, "..", "docs", "assessment");
+const context = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(dir, "data.js"), "utf8"), context);
+const data = context.window.REVA_ASSESSMENT;
+const categories = ["minor", "moderate", "major"];
+
+test("bundled aggregates close by state, category and datum status", () => {
+  const [all, ...states] = data.regions;
+  assert.equal(all.blocks, 1203327);
+  assert.equal(all.inventory, 974989);
+  assert.equal(all.common, 963493);
+  assert.equal(states.length, 17);
+  for (const count of ["blocks", "inventory", "common", "zeroStage", "sampled", "assets", "matched"]) {
+    assert.equal(states.reduce((n, g) => n + g[count], 0), all[count], count);
+  }
+  for (const region of data.regions) for (const category of categories) {
+    const rec = region.categories[category], s = rec.support;
+    assert.equal(region.common, region.zeroStage + region.sampled);
+    assert.equal(s.compared, s.prior + s.recoveredZero + s.recoveredHourly);
+    assert.equal(region.blocks, s.compared + s.noInventory + s.terrain + s.cost + s.threshold);
+    assert.equal(s.matched, 0);
+    assert.ok(s.compared >= region.common);
+    assert.ok(rec.share[0][0] <= rec.share[1][0]);
+    for (const group of [rec.share, rec.below, rec.atOrAbove]) {
+      for (const [point, lo, hi] of group) {
+        assert.ok(point === null || Number.isFinite(point));
+        assert.ok((lo === null && hi === null) || lo <= hi);
+      }
+    }
+  }
+  assert.equal(all.categories.minor.support.compared, 970200);
+  assert.equal(all.categories.moderate.support.compared, 963681);
+  assert.equal(all.categories.major.support.compared, 964131);
+  assert.ok(Math.abs(all.categories.minor.share[0][0] - .926662824) < 1e-9);
+  assert.ok(!fs.readFileSync(path.join(dir, "data.js"), "utf8").includes("/scratch/"));
+});
+
+test("aggregate download includes both hydraulic endpoints for all states", () => {
+  const lines = app.aggregateCSV(data).trim().split("\n").map(app.parseLine);
+  assert.equal(lines.length, 109);
+  const header = lines.shift();
+  assert.ok(lines.every(row => row.length === header.length));
+  assert.ok(lines.every(row => row.at(-1) === "nominal_not_datum_matched"));
+  const stateCodes = new Set(lines.map(row => row[1]));
+  assert.equal(stateCodes.size, 18);
+  assert.ok(stateCodes.has("01"), "Leading state FIPS zero retained");
+});
+
+function fixture() {
+  const headers = ["GEOID", "state_fips", "inventoried_asset_count", "status",
+    "datum_matched_status", "path_min_direct", "stage_max_direct"];
+  const values = ["010010001001001", "01", "2", "positive_stage_hours_resolved",
+    "threshold_product_horizontal_reference_MHHW_epoch_and_local_reference_not_verified", "10", "12"];
+  for (const cat of categories) {
+    headers.push(cat + "_disposition");
+    values.push(cat === "major" ? "no_valid_category_assignment" : "existing_nominal_split");
+    for (const side of ["path_min", "stage_max"]) for (const zone of ["below", "at_or_above"]) {
+      headers.push(...app.metricColumns(side, zone, cat));
+      values.push(...(cat === "major" ? ["", "", ""] : ["2", "1", "3"]));
+    }
+  }
+  return "\ufeff" + headers.join(",") + "\r\n" + values.join(",");
+}
+
+test("reads a block locally from plain or gzip CSV and preserves blanks", async () => {
+  const text = fixture(), id = "010010001001001";
+  for (const file of [new Blob([text]), new Blob([zlib.gzipSync(text)])]) {
+    const row = await app.findBlock(file, id);
+    assert.equal(row.GEOID, id);
+    assert.equal(row.state_fips, "01");
+    assert.equal(row.nominal_path_min_below_minor, "2");
+    assert.equal(row.nominal_path_min_below_major, "");
+    assert.equal(await app.findBlock(file, "510010001001001"), null);
+  }
+});
+
+test("rejects wrong files and malformed identifiers", async () => {
+  await assert.rejects(app.findBlock(new Blob(["GEOID,cost\n010010001001001,3"]), "010010001001001"),
+    /expected REVA block results export/);
+  await assert.rejects(app.findBlock(new Blob([fixture()]), "10010001001001"), /15-digit/);
+  assert.deepEqual(app.parseLine('01,"test, ""quoted""",'), ["01", 'test, "quoted"', ""]);
+  assert.throws(() => app.parseLine('"bad,field'), /not closed/);
+});
+
+test("regional page is linked from the city view and its generator", () => {
+  const base = path.join(__dirname, "..");
+  const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+  assert.ok(html.includes('href="../index.html"'));
+  for (const file of ["docs/index.html", "Scripts/REVA/risk_dashboard.py"]) {
+    const source = fs.readFileSync(path.join(base, file), "utf8");
+    assert.match(source, /City maps · <a href=\\?"assessment\/index\.html\\?">17-state assessment<\/a>/);
+  }
+});
