@@ -33,11 +33,11 @@ html[data-reva-theme="dark"] { --dash-accent: #84b9f3; --dash-accent-soft: #1d33
   font-size: 12px; font-weight: 600; color: var(--reva-muted);
 }
 .reva-workbench select { padding: 8px 10px; border-radius: 8px; font: inherit; }
-.dash-guide-button, .reva-workbench #risk-theme-toggle, .dash-clear {
+.dash-guide-button, .reva-workbench #risk-theme-toggle {
   border: 1px solid var(--reva-border); border-radius: 8px; background: var(--reva-soft);
   color: var(--reva-text); padding: 6px 10px; font: inherit; white-space: nowrap; cursor: pointer;
 }
-.dash-guide-button:hover, .reva-workbench #risk-theme-toggle:hover, .dash-clear:hover { border-color: var(--dash-accent); }
+.dash-guide-button:hover, .reva-workbench #risk-theme-toggle:hover { border-color: var(--dash-accent); }
 
 /* Headline numbers */
 .dash-kpis { grid-area: kpi; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; min-width: 0; }
@@ -103,22 +103,10 @@ html[data-reva-theme="dark"] .reva-workbench .risk-metric-controls button.active
 .dash-card-wide { grid-column: 1 / -1; }
 
 /* Selected block */
-.dash-empty ol, .dash-empty ul { margin: 6px 0 10px; padding-left: 20px; }
-.dash-empty li { margin: 4px 0; }
 .dash-link { padding: 0; border: 0; background: none; color: var(--dash-accent); font: inherit;
   text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
-.dash-block-head { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
-.dash-block-title { font-size: 15px; font-weight: 650; color: var(--reva-heading); }
-.dash-block-sub { font-size: 12px; color: var(--reva-muted); }
-.dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 12px 0 4px; }
-.dash-tile { padding: 8px 10px; border: 1px solid var(--reva-divider); border-radius: 8px; background: var(--reva-soft); }
-.dash-tile-value { font-size: 16px; font-weight: 650; color: var(--reva-heading); }
-.dash-status { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--reva-soft); }
-.dash-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--reva-divider); }
-.dash-section h3 { margin: 0 0 2px; font-size: 14px; font-weight: 650; color: var(--reva-heading); }
 
 /* State view */
-.reva-state-mode .risk-curve-chart, .reva-state-mode .risk-cost-donut { display: none !important; }
 .reva-places { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
 .reva-places-label { font-weight: 600; color: var(--reva-muted); margin-right: 2px; }
 .reva-places button, .reva-mode-pane .reva-rank-row { font: inherit; cursor: pointer; }
@@ -179,10 +167,6 @@ html[data-reva-theme="dark"] .reva-workbench .risk-metric-controls button.active
 /* A state with block values uses the pilot-city controls and panels. */
 .reva-state-mode.reva-state-values .risk-map-toolbar-row { display: grid !important; grid-template-columns: minmax(0, 1fr); }
 .reva-state-mode.reva-state-values .risk-map-layer-group { display: none !important; }
-.reva-state-mode.reva-state-values .risk-analysis-panel > .dash-detail:not([hidden]),
-.reva-state-mode.reva-state-values .risk-block-panel > .dash-rank { display: block !important; }
-.reva-state-mode.reva-state-values .dash-detail { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--reva-divider); }
-.reva-state-mode.reva-state-values .dash-rank { margin-bottom: 14px; }
 .dash-demo { position: absolute; z-index: 800; top: 10px; left: 50%; transform: translateX(-50%); padding: 4px 12px;
   border-radius: 999px; background: #b42318; color: #fff; font: 700 12px/1.4 system-ui, sans-serif;
   letter-spacing: .02em; pointer-events: none; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
@@ -203,5 +187,21 @@ html[data-reva-theme="dark"] .dash-basemap button.active { color: #0f151c; }
 
 /* Your own charts are left as the page draws them; these are the small additions around them. */
 .dash-city-link { cursor: pointer; }
-.reva-workbench:not(.reva-state-mode) .dash-rank { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--reva-divider); }
-.dash-state-bars { margin-top: 8px; }
+.reva-workbench .dash-rank { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--reva-divider); }
+
+/* A state uses the page's own panels. Controls of the two charts that need pilot-city data are left out,
+   and the 17-state tables fold away under a button. */
+.reva-state-mode.reva-state-values label[for="risk-cost-level-select"],
+.reva-state-mode.reva-state-values #risk-cost-level-select,
+.reva-state-mode.reva-state-values .risk-curve-controls,
+.reva-state-mode.reva-state-values .risk-curve-legend,
+.reva-state-mode.reva-state-values .risk-status-key { display: none !important; }
+.dash-more { display: none; width: 100%; margin-top: 14px; padding: 8px 10px; border: 1px solid var(--reva-border);
+  border-radius: 8px; background: var(--reva-soft); color: var(--reva-text); font: inherit; font-weight: 600;
+  text-align: left; cursor: pointer; }
+.dash-more::after { content: "+"; float: right; }
+.dash-more[aria-expanded="true"]::after { content: "\2212"; }
+.dash-more:hover { border-color: var(--dash-accent); }
+.reva-state-mode.reva-state-values .dash-more { display: block; }
+.reva-state-mode.reva-state-values .reva-mode-pane:not(.dash-open) { display: none; }
+.reva-state-mode.reva-state-values .reva-mode-pane.dash-open { margin-top: 12px; }

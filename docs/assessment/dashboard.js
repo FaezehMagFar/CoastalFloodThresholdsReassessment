@@ -102,11 +102,23 @@
   let stateSet = null, stateSource = "", stateKey = null, stateSelected = -1, stateCache = {};
 
   // A block's modeled cost in one flood range. NaN means not estimated, never zero.
-  function stateValue(i, metric) {
-    const v = stateSet.v, o = 7 * i;
+  function setValue(set, i, metric) {
+    const v = set.v, o = 7 * i;
     const value = metric === "risk_below_minor" ? v[o + 1] : metric === "risk_minor" ? v[o + 3] - v[o + 1] :
       metric === "risk_moderate" ? v[o + 5] - v[o + 3] : metric === "risk_major" ? v[o + 6] : v[o];
     return value < 0 ? 0 : value;
+  }
+  const stateValue = (i, metric) => setValue(stateSet, i, metric);
+  // Modeled cost of a whole set in each of the four flood ranges.
+  function sumsOf(set) {
+    return rangeMetrics.map(metric => {
+      let sum = 0;
+      for (let i = 0; i < set.count; i++) {
+        const value = setValue(set, i, metric);
+        if (value > 0) sum += value;
+      }
+      return sum;
+    });
   }
   function stateSummary(metric) {
     if (stateCache[metric]) return stateCache[metric];
@@ -314,42 +326,27 @@
   kpis.setAttribute("aria-live", "polite");
   riskPanel.append(kpis);
 
-  // The page's own panels and charts stay exactly as the page builds them. This panel is
-  // added above them only for a selected block of a state, which has no curves.
-  const analysis = riskPanel.querySelector(".risk-analysis-panel");
-  const detail = el("div", "dash-detail");
-  detail.hidden = true;
-  const empty = el("div", "dash-empty");
-  const block = el("div", "dash-block");
-  const heading = el("div", "dash-block-title");
-  const subheading = el("div", "dash-block-sub");
-  const clear = el("button", "dash-clear", "Close block");
-  clear.type = "button";
-  const head = el("div", "dash-block-head");
-  const headText = el("div");
-  headText.append(heading, subheading);
-  head.append(headText, clear);
-  const tiles = el("div", "dash-tiles");
-  const statusNote = el("p", "dash-status");
-  const stateBars = el("div", "dash-state-bars");
-  const rangeSection = el("section", "dash-section");
-  rangeSection.append(el("h3", null, "Modeled cost by flood range"), stateBars);
-  block.append(head, tiles, statusNote, rangeSection);
-  detail.append(empty, block);
-  analysis.prepend(detail);
+  // Every study area, a state included, uses the page's own panels and charts.
+  const part = selector => riskPanel.querySelector(selector);
+  const cityPanel = part(".risk-city-panel");
 
-  // Added under the page's block panel: highest-cost blocks of a city, or the study areas to choose from.
-  const blockPanel = riskPanel.querySelector(".risk-block-panel");
+  // Added under the page's block panel: highest-cost blocks, or the study areas to choose from.
+  const blockPanel = part(".risk-block-panel");
   const rank = el("div", "dash-rank");
   const selectedText = blockPanel.querySelector(":scope > .risk-selected");
   if (selectedText) selectedText.after(rank); else blockPanel.prepend(rank);
 
-  clear.addEventListener("click", () => {
-    stateSelected = -1;
-    if (stateMap && stateMap.layers && stateMap.layers.clearSelection) stateMap.layers.clearSelection();
-    renderDetail();
-    renderRank();
-  });
+  // The 17-state tables stay below the shared panels, folded away while a state shows its blocks.
+  for (const [selector, label] of [[".reva-state-graphs", "State totals by threshold"],
+    [".reva-state-coverage", "Census block coverage"], [".reva-state-block", "Find a block in a results file"]]) {
+    const pane = part(selector);
+    if (!pane) continue;
+    const more = el("button", "dash-more", label);
+    more.type = "button";
+    more.setAttribute("aria-expanded", "false");
+    more.addEventListener("click", () => more.setAttribute("aria-expanded", String(pane.classList.toggle("dash-open"))));
+    pane.before(more);
+  }
 
   /* ---------- headline numbers ---------- */
 
@@ -513,19 +510,67 @@
       row(dark() ? "#3a4652" : "#e6e9ec", "Stays dry", "#aab2ba"), row("#8a939c", "Outside flood model"));
   }
 
-  /* ---------- pilot-city comparison ---------- */
+  /* ---------- comparison bars: pilot cities, or the states ---------- */
 
-  // The page draws this chart. The rows only become clickable.
+  const cityTitle = cityPanel.querySelector(":scope > .risk-section-title");
+  const cityHelp = cityPanel.querySelector(":scope > .risk-section-help");
+  const cityLegend = cityPanel.querySelector(":scope > .risk-category-legend");
+  const cityText = {title: cityTitle.textContent, help: cityHelp.textContent, legend: cityLegend.innerHTML};
+  let comparisonFor = "city";
+  const stateSums = new Map();
+  let sumsRequested = false;
+  function loadStateSums() {
+    if (sumsRequested || !valueTools) return;
+    sumsRequested = true;
+    for (const code of stateCodes) {
+      valueTools.load(code).then(set => {
+        if (!set) return;
+        stateSums.set(code, sumsOf(set));
+        if (context().kind === "state") drawCityComparison();
+      }).catch(() => { /* that state keeps no row */ });
+    }
+  }
+  // The page draws the city chart. A state gets the same chart with one row per state.
   const originalComparison = drawCityComparison;
   window.drawCityComparison = function () {
-    originalComparison();
-    const names = Object.keys(riskSpecs);
-    riskPanel.querySelectorAll(".risk-city-comparison .risk-city-row").forEach((row, i) => {
-      if (!names[i]) return;
-      row.classList.add("dash-city-link");
-      row.title = "Open " + riskSpecs[names[i]].label;
-      row.addEventListener("click", () => selectRiskCity(names[i]));
-    });
+    const view = context();
+    const wanted = view.kind === "state" && stateSet ? "state" : "city";
+    if (wanted !== comparisonFor) {
+      comparisonFor = wanted;
+      cityTitle.textContent = wanted === "state" ? "State risk contribution by NOAA range (%)" : cityText.title;
+      cityHelp.textContent = wanted === "state" ? "Each bar partitions the state's modeled flood cost (lower hydraulic " +
+        "bound) across threshold ranges. Click a state to open it." : cityText.help;
+      cityLegend.innerHTML = wanted === "state" ?
+        cityText.legend.replace(/Below Minor \([^)]*\)/, "Below Minor (Z &lt; HFT)") : cityText.legend;
+    }
+    const host = part(".risk-city-comparison");
+    if (wanted === "city") {
+      originalComparison();
+      const names = Object.keys(riskSpecs);
+      host.querySelectorAll(".risk-city-row").forEach((row, i) => {
+        if (!names[i]) return;
+        row.classList.add("dash-city-link");
+        row.title = "Open " + riskSpecs[names[i]].label;
+        row.addEventListener("click", () => selectRiskCity(names[i]));
+      });
+      return;
+    }
+    loadStateSums();
+    if (view.code !== "all_17" && !stateCache.sums) stateCache.sums = sumsOf(stateSet);
+    const rows = stateCodes.map(code => [code, code === view.code ? stateCache.sums : stateSums.get(code)])
+      .filter(([, sums]) => sums && sums.some(value => value > 0));
+    host.innerHTML = rows.map(([code, sums]) => {
+      const total = sums.reduce((a, b) => a + b, 0);
+      const segments = sums.map((value, k) => {
+        const width = 100 * value / total;
+        return '<i style="width:' + width + "%;background:" + riskBarPalette[k] + '" title="' +
+          categoryNames[k] + ": " + width.toFixed(1) + '%"></i>';
+      }).join("");
+      return '<div class="risk-city-row dash-city-link" data-state="' + code + '" title="Open ' + stateName(code) +
+        '"><span>' + stateName(code) + '</span><div class="risk-city-stack">' + segments + "</div></div>";
+    }).join("");
+    host.querySelectorAll(".risk-city-row").forEach(row =>
+      row.addEventListener("click", () => selectRiskCity("reva-state:" + row.dataset.state)));
   };
 
   /* ---------- highest-cost blocks / study-area picker ---------- */
@@ -627,72 +672,69 @@
     rank.append(list);
   }
 
-  /* ---------- selected state block ---------- */
+  /* ---------- selected block ---------- */
 
-  // Same bar markup and colors as the page's own block bars.
-  function drawBars(parts) {
-    const sum = parts.reduce((s, part) => s + part.value, 0);
-    stateBars.replaceChildren();
-    for (const part of parts) {
-      const share = sum > 0 ? 100 * part.value / sum : 0;
-      const row = el("div", "risk-bar-row");
-      const track = el("div", "risk-bar-track"), fill = el("div", "risk-bar-fill");
-      fill.style.width = share + "%";
-      fill.style.background = part.color;
-      track.append(fill);
-      row.append(el("span", null, part.name), track, el("span", "risk-bar-value",
-        part.missing ? "Not estimated" : share.toFixed(1) + "% | " + money(part.value)));
-      stateBars.append(row);
-    }
+  function svgLines(svg, y, lines) {
+    svg.innerHTML = lines.map((text, k) =>
+      '<text x="225" y="' + (y + 18 * k) + '" text-anchor="middle">' + text + "</text>").join("");
   }
-  function small(label, value, note) {
-    const t = el("div", "dash-tile");
-    t.append(el("div", "dash-kpi-label", label), el("div", "dash-tile-value", value));
-    if (note) t.append(el("div", "dash-kpi-note", note));
-    return t;
+  function clearBlockBars() {
+    part(".risk-block-stack").innerHTML = "";
+    part(".risk-bars").innerHTML = "";
+    part(".risk-selected").textContent = "Click a Census block to show its NOAA-range risk contribution.";
   }
-  // A state block uses the same detail panel as a pilot-city block, without the curves.
+  // A state block fills the same panels as a pilot-city block. The 17-state results hold a block's
+  // cost by flood range only, so the cost-contributor and curve charts say that their data is missing.
+  let stateShown = false;
   function renderStateDetail() {
-    detail.hidden = !stateSet;
     if (!stateSet) return;
-    const i = stateSelected;
-    block.hidden = i < 0;
-    empty.hidden = !block.hidden;
+    stateShown = true;
+    const view = context(), i = stateSelected;
+    part(".risk-curve-note").textContent = "";
+    part(".risk-curve-subheading").textContent = "17-state study | lower hydraulic bound | preliminary, not datum-matched";
     if (i < 0) {
-      empty.replaceChildren(el("h3", "dash-heading", "Block details"),
-        el("p", null, "Colored blocks carry a modeled flood cost. Zoom in with Go to, or click a colored square, " +
-          "then click a block. A row in the highest-cost list below the map also opens its block. You will see:"));
-      const list = el("ul");
-      list.append(el("li", null, "its modeled flood cost"), el("li", null, "how that cost splits across the flood ranges"));
-      empty.append(list, el("p", "dash-muted", "Damage types and likelihood curves are available for pilot-city blocks only."));
+      part(".risk-curve-heading").textContent = stateName(view.code);
+      svgLines(part(".risk-cost-donut"), 95, ["Click a colored Census block to show cost contributors."]);
+      svgLines(part(".risk-curve-chart"), 118, ["Click a colored Census block to show its curves."]);
+      part(".risk-cost-note").textContent = "";
+      clearBlockBars();
       return;
     }
-    const id = stateSet.id(i);
-    heading.textContent = stateName(id.slice(0, 2)) + " · Census block " + id;
-    subheading.textContent = "17-state study · lower hydraulic bound · preliminary, not datum-matched";
-    statusNote.hidden = false;
-    statusNote.textContent = "Damage types and likelihood curves are available for pilot-city blocks only.";
-    const total = stateValue(i, "probabilistic_risk"), parts = stateParts(i);
+    const id = stateSet.id(i), total = stateValue(i, "probabilistic_risk"), parts = stateParts(i);
+    const sum = parts.reduce((s, p) => s + p.value, 0);
+    const width = p => sum > 0 ? 100 * p.value / sum : 0;
+    part(".risk-curve-heading").textContent = stateName(id.slice(0, 2)) + " - Census block " + id;
+    svgLines(part(".risk-cost-donut"), 86, ["Cost-component data unavailable.",
+      "The 17-state results give a block's cost by flood range only."]);
+    svgLines(part(".risk-curve-chart"), 109, ["Curve data unavailable for this block.",
+      "Probability and cost curves exist for pilot-city blocks only."]);
+    part(".risk-cost-note").textContent = "Block " + id + " | all flood ranges | total " + money(total);
+    part(".risk-block-stack").innerHTML = parts.map(p => '<i style="width:' + width(p) + "%;background:" + p.color +
+      '" title="' + p.name + ": " + width(p).toFixed(1) + "% | " + money(p.value) + '"></i>').join("");
+    part(".risk-bars").innerHTML = parts.map(p => '<div class="risk-bar-row"><span>' + p.name + "</span>" +
+      '<div class="risk-bar-track"><div class="risk-bar-fill" style="width:' + width(p) + "%;background:" + p.color +
+      '"></div></div><span class="risk-bar-value">' +
+      (p.missing ? "Not estimated" : width(p).toFixed(1) + "% | " + money(p.value)) + "</span></div>").join("");
     const order = stateSummary("probabilistic_risk").entries;
     const place = order.findIndex(entry => entry.i === i) + 1;
-    tiles.replaceChildren(
-      small("Modeled flood cost", money(total), "all flood ranges, as modeled; not annual damage"),
-      small("Below the Minor threshold", parts[0].missing || !(total > 0) ? "Not estimated" : pct(parts[0].value / total),
-        "of this block's modeled cost"),
-      small("Rank", place ? "#" + whole.format(place) + " of " + whole.format(order.length) : "n/a",
-        "among blocks with a modeled cost in " + (context().code === "all_17" ? "the 17 states" : stateName(context().code))));
-    drawBars(parts);
+    part(".risk-selected").innerHTML = "<strong>Block " + id + "</strong><br>Modeled flood cost: " + money(total) +
+      " | lower hydraulic bound" + (place ? " | rank " + whole.format(place) + " of " + whole.format(order.length) +
+      " in " + (view.code === "all_17" ? "the 17 states" : stateName(view.code)) : "");
   }
 
-
-  // A pilot-city block keeps the page's own panels and charts. Only a state block uses the panel above.
   const originalSelection = updateRiskSelection;
   function renderDetail() {
     if (context().kind === "state") {
       renderStateDetail();
       return;
     }
-    detail.hidden = true;
+    if (stateShown) {
+      // Leaving a state: put the page's own placeholders back before it draws.
+      stateShown = false;
+      drawCurveChart(null);
+      drawCostDonut(null);
+      clearBlockBars();
+    }
     originalSelection();
   }
   window.updateRiskSelection = renderDetail;

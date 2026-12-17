@@ -35,9 +35,9 @@ html.reva-integrated, html.reva-integrated body {
 .reva-state-mode .reva-mode-pane { display: block; }
 .reva-state-mode .risk-top-field:not(:first-child),
 .reva-state-mode .risk-map-toolbar-row,
-.reva-state-mode .risk-analysis-panel > :not(.reva-mode-pane),
-.reva-state-mode .risk-city-panel > :not(.reva-mode-pane),
-.reva-state-mode .risk-block-panel > :not(.reva-mode-pane) { display: none !important; }
+.reva-state-mode:not(.reva-state-values) .risk-analysis-panel > :not(.reva-mode-pane),
+.reva-state-mode:not(.reva-state-values) .risk-city-panel > :not(.reva-mode-pane),
+.reva-state-mode:not(.reva-state-values) .risk-block-panel > :not(.reva-mode-pane) { display: none !important; }
 .reva-workbench a[href="#state=all_17"] { font-weight: 700; text-underline-offset: .18em; }
 .reva-state-tools { display: flex !important; gap: 10px; align-items: end; flex-wrap: wrap; }
 .reva-state-tools label { min-width: 120px; margin-bottom: 0; }
