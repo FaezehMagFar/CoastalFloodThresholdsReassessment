@@ -284,6 +284,16 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(uri), 1000);
   });
+  const mapLayers = window.REVAMapLayers?.attach(riskMap, toolbar, (blockID) => {
+    if (!active) return;
+    geoid.value = blockID;
+    lookupWrap.open = true;
+    if (file.files[0]) form.requestSubmit();
+    else {
+      lookup.replaceChildren();
+      lookupStatus.textContent = "Block " + blockID + " selected. Open your REVA results file to view its values.";
+    }
+  });
   catSelector.addEventListener("change", () => {
     currentCategory = catSelector.value;
     lookup.replaceChildren();
@@ -305,12 +315,14 @@
         if (!riskMap.hasLayer(territory)) riskMap.addLayer(territory);
         paint(code);
         const bounds = code === "all_17" ? territory.getBounds() : layers.get(code)?.getBounds();
-        if (bounds?.isValid()) riskMap.fitBounds(bounds, {padding: [16, 16], maxZoom: 8});
+        if (bounds?.isValid()) riskMap.fitBounds(bounds, {padding: [16, 16], maxZoom: 8, animate: false});
       }
       render(g);
+      mapLayers?.show(code);
     },
     leave(visible) {
       active = null;
+      mapLayers?.leave();
       workbench.classList.remove("reva-state-mode");
       if (!territory) return;
       if (visible && !riskMap.hasLayer(territory)) riskMap.addLayer(territory);

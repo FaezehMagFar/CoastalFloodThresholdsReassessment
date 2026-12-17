@@ -16,6 +16,8 @@ The [main dashboard](https://faezehmagfar.github.io/CoastalFloodThresholdsReasse
 
 Regional data are preliminary: they are not datum-matched or verified station-warning performance. City and state methods are not pooled. The display footprints clip [2025 TIGER state lines](https://www2.census.gov/geo/tiger/TIGER2025/STATE/) to the approved REVA domains and simplify them for navigation; they are not block-level coverage or inundation surfaces.
 
+**Map layers:** In a regional study area, turn on **FIM snapshot** and pick a source domain. Blue shows the saved modeled connected inundation at the displayed historical UTC time, generalized for web viewing. The 19 domain snapshots are not one simultaneous regional event. Transparent areas are not verified dry; the overlay is not a flood-depth raster, a forecast, or a 44-year maximum. Turn on **Census blocks** and zoom in to inspect the clipped study-block outlines. Clicking a block shows its GEOID and fills the local block-lookup field. These display packages contain geometry and inundation masks only, not asset records or block loss tables. Turning on either layer leaves all pilot-city and regional charts available.
+
 - `docs/assessment/data.js` contains only state and study-area aggregates; no block or asset-level result is bundled.
 - To inspect a block's 17-state result, choose a state and select the REVA `nominal_block_threshold_results.csv.gz` export in the block-lookup control. Files remain in the browser and are not sent to GitHub or a server.
 - To rebuild the aggregate snapshot from the verified result tables, run:

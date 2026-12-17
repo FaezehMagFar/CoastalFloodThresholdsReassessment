@@ -43,6 +43,14 @@ html.reva-integrated, html.reva-integrated body {
 .reva-state-tools label { min-width: 120px; margin-bottom: 0; }
 .reva-state-tools select { display: block; }
 .reva-state-tools p { flex: 1 1 210px; margin-bottom: 2px; }
+.reva-layer-controls {
+  width: 100%; display: flex; flex-wrap: wrap; gap: 4px 10px;
+  align-items: center; padding-top: 6px; border-top: 1px solid var(--reva-border);
+}
+.reva-layer-controls label { min-width: auto; margin: 0; display: inline-flex; align-items: center; }
+.reva-layer-controls select { width: auto; max-width: min(100%, 220px); }
+.reva-layer-controls button { margin: 0; }
+.reva-layer-controls p { flex-basis: 100%; margin: 0; }
 .reva-state-mode .reva-state-tools { display: flex !important; }
 .reva-workbench:not(.reva-state-mode) .reva-state-tools { display: none !important; }
 .reva-state-heading { margin: 0 0 4px; font-size: 16px; line-height: 1.24; color: var(--reva-heading); }

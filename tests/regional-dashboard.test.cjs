@@ -116,3 +116,35 @@ test("regional results mount inside the main map page without replacing the exis
     assert.deepEqual(Object.keys(f.properties).sort(), ["code", "name"]);
   }
 });
+
+test("all display-only FIM and Census geometry assets are represented", () => {
+  const assets = path.join(dir, "map-data");
+  const ctx = {window: {}};
+  vm.runInNewContext(fs.readFileSync(path.join(assets, "catalog.js"), "utf8"), ctx);
+  const catalog = ctx.window.REVAMapCatalog;
+  assert.equal(catalog.fim.length, 19);
+  assert.equal(new Set(catalog.fim.map(d => d.domain)).size, 19);
+  for (const d of catalog.fim) {
+    assert.match(d.snapshotUTC, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/);
+    const png = fs.readFileSync(path.join(assets, "fim", d.domain + ".png"));
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.ok(d.nativeGridMetres === 1 || d.nativeGridMetres === 3);
+    assert.ok(d.states.every(code => catalog.blocks[code]));
+  }
+  let blockCount = 0, pieceCount = 0;
+  for (const [code, nominal] of Object.entries(catalog.blocks)) {
+    const folder = path.join(assets, "blocks", code);
+    const manifest = JSON.parse(fs.readFileSync(path.join(folder, "index.json"), "utf8"));
+    assert.equal(manifest.state, code);
+    assert.equal(manifest.blocks, nominal.blocks);
+    assert.equal(manifest.pieces, nominal.pieces);
+    assert.ok(Object.keys(manifest.tiles).length);
+    const sizes = Array.from({length: manifest.packs}, (_, n) => fs.statSync(path.join(folder, "blocks_" + n + ".bin")).size);
+    for (const [pack, start, size] of Object.values(manifest.tiles)) assert.ok(start + size <= sizes[pack]);
+    blockCount += nominal.blocks;
+    pieceCount += nominal.pieces;
+  }
+  assert.equal(Object.keys(catalog.blocks).length, 17);
+  assert.equal(blockCount, 1203327);
+  assert.equal(pieceCount, 1206249);
+});

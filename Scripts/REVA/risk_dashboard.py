@@ -945,6 +945,8 @@ def build_risk_presentation_dashboard(
             f'<script src="{prefix}data.js" defer></script>\n'
             f'<script src="{prefix}footprints.js" defer></script>\n'
             f'<script src="{prefix}regional.js" defer></script>\n'
+            f'<script src="{prefix}map-data/catalog.js" defer></script>\n'
+            f'<script src="{prefix}map-layers.js" defer></script>\n'
             f'<script src="{prefix}embed.js" defer></script>'
         ))
 
