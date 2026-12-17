@@ -35,12 +35,6 @@
     if (text !== undefined && text !== null) e.textContent = text;
     return e;
   }
-  function svg(tag, attrs, text) {
-    const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [key, value] of Object.entries(attrs || {})) e.setAttribute(key, value);
-    if (text !== undefined) e.textContent = text;
-    return e;
-  }
   function context() {
     if (activeRiskCity) return {kind: "city", city: activeRiskCity};
     if (select.value.startsWith("reva-state:")) return {kind: "state", code: select.value.slice(11)};
@@ -83,7 +77,7 @@
   // the 10% band is shown too, so the pieces add up to the total on screen.
   function split(values, mode, total) {
     const parts = visibleRiskCategoryIndices().map(i => ({
-      name: categoryNames[i], color: theme(colors.categories)[i],
+      name: categoryNames[i], color: riskBarPalette[i],
       value: Math.max(0, riskValue(values, riskCategories[i], mode, activeRiskDomain))
     }));
     if (activeRiskDomain === "full_domain" && Number.isFinite(total)) {
@@ -130,7 +124,7 @@
   function stateParts(i) {
     return rangeMetrics.map((metric, k) => {
       const value = stateValue(i, metric);
-      return {name: categoryNames[k], color: theme(colors.categories)[k], value: value > 0 ? value : 0,
+      return {name: categoryNames[k], color: riskBarPalette[k], value: value > 0 ? value : 0,
         missing: Number.isNaN(value)};
     });
   }
@@ -274,14 +268,12 @@
   relabel("risk-bi-select", "Business interruption losses", ["Included", "Excluded"]);
   relabel("risk-domain-select", "Water levels counted", ["From 10% below Minor upward",
     "At or above Minor only", "All modeled levels above MHHW (diagnostic)"]);
-  relabel("risk-cost-level-select", "Water level", ["At the Minor threshold", "At the Moderate threshold",
-    "At the Major threshold", "At the highest level on record"]);
   const metricLabel = riskPanel.querySelector(".risk-map-metric-group .risk-control-label");
   if (metricLabel) metricLabel.textContent = "Color blocks by expected cost in";
   const allRanges = riskPanel.querySelector('button[data-metric="probabilistic_risk"]');
   if (allRanges) allRanges.textContent = "All ranges";
   for (const [id, text] of [["risk-show-nodes", " Water-level nodes (CORA)"],
-    ["risk-show-threshold-points", " Threshold points"], ["risk-show-thresholds", " Show threshold lines"]]) {
+    ["risk-show-threshold-points", " Threshold points"]]) {
     const box = riskPanel.querySelector("#" + id);
     if (box && box.parentElement) box.parentElement.replaceChildren(box, document.createTextNode(text));
   }
@@ -322,13 +314,15 @@
   kpis.setAttribute("aria-live", "polite");
   riskPanel.append(kpis);
 
-  // Right-hand panel: the selected block, or guidance when nothing is selected.
+  // The page's own panels and charts stay exactly as the page builds them. This panel is
+  // added above them only for a selected block of a state, which has no curves.
   const analysis = riskPanel.querySelector(".risk-analysis-panel");
   const detail = el("div", "dash-detail");
+  detail.hidden = true;
   const empty = el("div", "dash-empty");
   const block = el("div", "dash-block");
-  const heading = riskPanel.querySelector(".risk-curve-heading");
-  const subheading = riskPanel.querySelector(".risk-curve-subheading");
+  const heading = el("div", "dash-block-title");
+  const subheading = el("div", "dash-block-sub");
   const clear = el("button", "dash-clear", "Close block");
   clear.type = "button";
   const head = el("div", "dash-block-head");
@@ -337,58 +331,24 @@
   head.append(headText, clear);
   const tiles = el("div", "dash-tiles");
   const statusNote = el("p", "dash-status");
+  const stateBars = el("div", "dash-state-bars");
   const rangeSection = el("section", "dash-section");
-  const bars = riskPanel.querySelector(".risk-bars");
-  rangeSection.append(el("h3", null, "Expected cost by flood range"),
-    el("p", "dash-muted", "Which water levels this block's expected cost comes from."), bars);
-  const damageSection = el("section", "dash-section");
-  const levelSelect = riskPanel.querySelector("#risk-cost-level-select");
-  const levelField = el("div", "dash-inline-field");
-  levelField.append(riskPanel.querySelector('label[for="risk-cost-level-select"]'), levelSelect);
-  const damageChart = riskPanel.querySelector(".risk-cost-donut");
-  damageChart.setAttribute("aria-label", "Modeled damage by type at the chosen water level");
-  damageSection.append(el("h3", null, "What is damaged"), levelField, damageChart,
-    riskPanel.querySelector(".risk-cost-note"));
-  const curveSection = el("section", "dash-section");
-  const curveChart = riskPanel.querySelector(".risk-curve-chart");
-  const curveWrap = el("div", "dash-curve-wrap");
-  const curveTip = el("div", "dash-tip dash-curve-tip");
-  curveTip.hidden = true;
-  curveWrap.append(curveChart, curveTip);
-  curveSection.append(el("h3", null, "Why: how often × how costly"),
-    el("p", "dash-muted", "Likelihood of each water level, the damage it causes, and their product. " +
-      "The product is what adds up to the expected cost."),
-    curveWrap, riskPanel.querySelector(".risk-curve-controls"), riskPanel.querySelector(".risk-curve-note"));
-  block.append(head, tiles, statusNote, rangeSection, damageSection, curveSection);
+  rangeSection.append(el("h3", null, "Modeled cost by flood range"), stateBars);
+  block.append(head, tiles, statusNote, rangeSection);
   detail.append(empty, block);
   analysis.prepend(detail);
-  for (const old of analysis.querySelectorAll(":scope > .risk-section-title, :scope > .risk-section-help, " +
-    ":scope > .risk-curve-legend, :scope > .risk-status-key")) old.hidden = true;
 
-  // Bottom right: highest-cost blocks of a city, or the study areas to choose from.
+  // Added under the page's block panel: highest-cost blocks of a city, or the study areas to choose from.
   const blockPanel = riskPanel.querySelector(".risk-block-panel");
-  for (const old of blockPanel.querySelectorAll(":scope > :not(.reva-mode-pane)")) old.hidden = true;
   const rank = el("div", "dash-rank");
-  blockPanel.prepend(rank);
-
-  const cityPanel = riskPanel.querySelector(".risk-city-panel");
-  cityPanel.querySelector(".risk-section-title").textContent = "Expected cost by flood range · pilot cities";
-  cityPanel.querySelector(".risk-section-help").textContent =
-    "Share of each city's expected flood cost that falls in each water-level range. Click a city to open it.";
-  const cityLegend = cityPanel.querySelector(".risk-category-legend");
+  const selectedText = blockPanel.querySelector(":scope > .risk-selected");
+  if (selectedText) selectedText.after(rank); else blockPanel.prepend(rank);
 
   clear.addEventListener("click", () => {
-    if (context().kind === "state") {
-      stateSelected = -1;
-      if (stateMap && stateMap.layers && stateMap.layers.clearSelection) stateMap.layers.clearSelection();
-      renderDetail();
-      renderRank();
-      return;
-    }
-    activeRiskSelection = null;
-    activeRiskLayer = null;
-    restyleRisk();
-    updateRiskSelection();
+    stateSelected = -1;
+    if (stateMap && stateMap.layers && stateMap.layers.clearSelection) stateMap.layers.clearSelection();
+    renderDetail();
+    renderRank();
   });
 
   /* ---------- headline numbers ---------- */
@@ -555,52 +515,17 @@
 
   /* ---------- pilot-city comparison ---------- */
 
-  // Dark or white text, whichever reads better on a fill.
-  function inkOn(hex) {
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-      .map(c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#0b2545" : "#ffffff";
-  }
-  function stackOf(parts, total, labels) {
-    const stack = el("div", "dash-stack");
-    for (const part of parts) {
-      if (!(part.value > 0)) continue;
-      const share = part.value / total;
-      const piece = el("i");
-      piece.style.width = 100 * share + "%";
-      piece.style.background = part.color;
-      piece.title = part.name + ": " + pct(share) + " · " + money(part.value);
-      if (labels && share >= 0.12) {
-        const label = el("b", null, pct(share));
-        label.style.color = inkOn(part.color);
-        piece.append(label);
-      }
-      stack.append(piece);
-    }
-    return stack;
-  }
+  // The page draws this chart. The rows only become clickable.
+  const originalComparison = drawCityComparison;
   window.drawCityComparison = function () {
-    const host = riskPanel.querySelector(".risk-city-comparison");
-    host.replaceChildren();
-    let shown = [];
-    for (const name of Object.keys(riskSpecs)) {
-      const {parts, total} = citySplit(name);
-      if (parts.length > shown.length) shown = parts;
-      const row = el("button", "dash-city-row" + (name === activeRiskCity ? " active" : ""));
-      row.type = "button";
-      row.append(el("span", "dash-city-name", riskSpecs[name].label),
-        total > 0 ? stackOf(parts, total, true) : el("div", "dash-stack"),
-        el("span", "dash-city-total", money(total)));
-      row.addEventListener("click", () => selectRiskCity(name));
-      host.append(row);
-    }
-    cityLegend.replaceChildren(...shown.map(part => {
-      const item = el("span"), swatch = el("i");
-      swatch.style.background = part.color;
-      item.append(swatch, document.createTextNode(part.name));
-      return item;
-    }));
-    cityLegend.append(el("span", "dash-legend-end", "Right: total expected cost"));
+    originalComparison();
+    const names = Object.keys(riskSpecs);
+    riskPanel.querySelectorAll(".risk-city-comparison .risk-city-row").forEach((row, i) => {
+      if (!names[i]) return;
+      row.classList.add("dash-city-link");
+      row.title = "Open " + riskSpecs[names[i]].label;
+      row.addEventListener("click", () => selectRiskCity(names[i]));
+    });
   };
 
   /* ---------- highest-cost blocks / study-area picker ---------- */
@@ -702,26 +627,22 @@
     rank.append(list);
   }
 
-  /* ---------- selected block ---------- */
+  /* ---------- selected state block ---------- */
 
-  window.drawRiskBars = function (values, mode) {
-    const total = riskValue(values, "probabilistic_risk", mode, activeRiskDomain);
-    const parts = split(values, mode, total);
-    drawBars(parts);
-  };
+  // Same bar markup and colors as the page's own block bars.
   function drawBars(parts) {
     const sum = parts.reduce((s, part) => s + part.value, 0);
-    bars.replaceChildren();
+    stateBars.replaceChildren();
     for (const part of parts) {
-      const share = sum > 0 ? part.value / sum : 0;
-      const row = el("div", "dash-bar-row");
-      const track = el("div", "dash-track"), fill = el("i");
-      fill.style.width = 100 * share + "%";
+      const share = sum > 0 ? 100 * part.value / sum : 0;
+      const row = el("div", "risk-bar-row");
+      const track = el("div", "risk-bar-track"), fill = el("div", "risk-bar-fill");
+      fill.style.width = share + "%";
       fill.style.background = part.color;
       track.append(fill);
-      row.append(el("span", null, part.name), track, el("span", "dash-bar-value",
-        part.missing ? "Not estimated" : pct(share) + " · " + money(part.value)));
-      bars.append(row);
+      row.append(el("span", null, part.name), track, el("span", "risk-bar-value",
+        part.missing ? "Not estimated" : share.toFixed(1) + "% | " + money(part.value)));
+      stateBars.append(row);
     }
   }
   function small(label, value, note) {
@@ -732,8 +653,6 @@
   }
   // A state block uses the same detail panel as a pilot-city block, without the curves.
   function renderStateDetail() {
-    drawCurveChart(null);
-    drawCostDonut(null);
     detail.hidden = !stateSet;
     if (!stateSet) return;
     const i = stateSelected;
@@ -753,8 +672,6 @@
     subheading.textContent = "17-state study · lower hydraulic bound · preliminary, not datum-matched";
     statusNote.hidden = false;
     statusNote.textContent = "Damage types and likelihood curves are available for pilot-city blocks only.";
-    rangeSection.hidden = false;
-    damageSection.hidden = curveSection.hidden = true;
     const total = stateValue(i, "probabilistic_risk"), parts = stateParts(i);
     const order = stateSummary("probabilistic_risk").entries;
     const place = order.findIndex(entry => entry.i === i) + 1;
@@ -767,237 +684,16 @@
     drawBars(parts);
   }
 
-  window.drawCostDonut = function (feature) {
-    const note = riskPanel.querySelector(".risk-cost-note");
-    damageChart.replaceChildren();
-    note.textContent = "";
-    const data = activeRiskCity && feature && riskCurveData[activeRiskCity];
-    const record = data && data.blocks[String(feature.GEOID)];
-    const raw = record && record.cost_components && record.cost_components[activeRiskCostLevel];
-    if (!raw) {
-      if (feature && feature.risk_status === "computed") {
-        damageChart.setAttribute("viewBox", "0 0 450 40");
-        damageChart.append(svg("text", {x: 0, y: 24}, "Damage breakdown unavailable for this block."));
-      }
-      return;
-    }
-    const names = ["Structure", "Contents", "Business interruption", "Vehicles", "Population"];
-    const values = raw.map((value, i) =>
-      activeRiskBiMode === "without_bi" && i === 2 ? 0 : Math.max(0, Number(value || 0)));
-    const total = values.reduce((sum, value) => sum + value, 0);
-    const levels = {minor: feature.z_minor_mhhw_m, moderate: feature.z_moderate_mhhw_m,
-      major: feature.z_major_mhhw_m, maximum: feature.z_max_integrated_mhhw};
-    const where = levelSelect.options[levelSelect.selectedIndex].textContent.toLowerCase() +
-      " (" + metres(levels[activeRiskCostLevel]) + " above MHHW)";
-    if (!(total > 0)) {
-      damageChart.setAttribute("viewBox", "0 0 450 40");
-      damageChart.append(svg("text", {x: 0, y: 24}, "No modeled damage " + where + "."));
-      return;
-    }
-    const max = Math.max(...values), rowHeight = 27;
-    damageChart.setAttribute("viewBox", "0 0 450 " + (names.length * rowHeight + 4));
-    names.forEach((name, i) => {
-      const y = i * rowHeight + 4, width = 150 * values[i] / max;
-      damageChart.append(svg("text", {x: 0, y: y + 14}, name),
-        svg("rect", {x: 152, y: y + 3, width: 150, height: 12, rx: 3, class: "dash-svg-track"}));
-      if (width > 0) {
-        damageChart.append(svg("rect", {x: 152, y: y + 3, width: Math.max(2, width), height: 12, rx: 3, fill: theme(colors.bar)}));
-      }
-      damageChart.append(svg("text", {x: 448, y: y + 14, "text-anchor": "end", class: "dash-svg-value"},
-        pct(values[i] / total) + " · " + money(values[i])));
-    });
-    note.textContent = "Total modeled damage " + where + ": " + money(total) +
-      (activeRiskBiMode === "without_bi" ? ", business interruption excluded." : ".");
-  };
 
-  // Three aligned panels on one water-level axis: likelihood, damage, and their product.
-  window.drawCurveChart = function (feature) {
-    const note = riskPanel.querySelector(".risk-curve-note");
-    curveChart.replaceChildren();
-    curveChart.onmousemove = curveChart.onmouseleave = null;
-    curveTip.hidden = true;
-    note.textContent = "";
-    heading.textContent = "";
-    subheading.textContent = "";
-    if (!activeRiskCity || !feature) return;
-    const cityNames = {Boston: "Boston, MA", Atlantic_City: "Atlantic City, NJ", Galveston: "Galveston, TX",
-      Mobile: "Mobile, AL", Key_West: "Key West, FL"};
-    heading.textContent = (cityNames[activeRiskCity] || activeRiskCity.replaceAll("_", " ")) +
-      " · Census block " + String(feature.GEOID);
-    const data = riskCurveData[activeRiskCity];
-    const record = feature.risk_status === "computed" && data && data.blocks[String(feature.GEOID)];
-    if (!record || !data.nodes[record.node]) return;
-    subheading.textContent = "Water levels from CORA node " + record.node;
-
-    const z = data.z.map(Number);
-    const density = data.nodes[record.node].map(value => Math.max(0, Number(value)));
-    const cost = record[activeRiskBiMode].map(Number);
-    const product = cost.map((value, i) => value * density[i]);
-    const support = Number(data.node_zmax[record.node]);
-    const minor = Number(feature.z_minor_mhhw_m), moderate = Number(feature.z_moderate_mhhw_m),
-      major = Number(feature.z_major_mhhw_m);
-    const start = activeRiskDomain === "threshold_window" ? 0.9 * minor : activeRiskDomain === "noaa_domain" ? minor : 0;
-    const palette = theme(colors.categories);
-    const rangeOf = value => value < minor ? 0 : value < moderate ? 1 : value < major ? 2 : 3;
-    const counted = value => value >= start - 1e-9;
-
-    const W = 450, left = 8, right = 8, top = 62, panelHeight = 70, gap = 30, plotWidth = W - left - right;
-    const zMax = Math.max(...z, 1);
-    const x = value => left + plotWidth * value / zMax;
-    const barWidth = Math.max(1, plotWidth / z.length - 1.5);
-    const H = top + 3 * panelHeight + 2 * gap + 34;
-    curveChart.setAttribute("viewBox", "0 0 " + W + " " + H);
-    const bottom = top + 3 * panelHeight + 2 * gap;
-
-    if (Number.isFinite(support) && support < zMax) {
-      const flip = x(support) > W - 130;
-      curveChart.append(svg("rect", {x: x(support), y: top, width: W - right - x(support),
-        height: bottom - top, class: "dash-svg-unknown"}),
-        svg("text", {x: x(support) + (flip ? -3 : 3), y: 37, "text-anchor": flip ? "end" : "start",
-          class: "dash-svg-small"}, "Record ends " + support.toFixed(2) + " m; shaded beyond"));
-    }
-    const panels = [
-      {title: "How often · likelihood of each water level", values: density, kind: "bars",
-        format: value => value.toFixed(value < 0.1 ? 3 : 2)},
-      {title: "How costly · damage at that water level", values: cost, kind: "line",
-        format: value => money(value)},
-      {title: "Expected cost contribution · often × costly", values: product, kind: "bars",
-        format: value => money(value) + " per m"}
-    ];
-    panels.forEach((panel, n) => {
-      const y0 = top + n * (panelHeight + gap), base = y0 + panelHeight;
-      // The product panel is scaled to the water levels that are counted; uncounted bars are dimmed and clipped.
-      const scaled = n === 2 ? panel.values.filter((value, i) => counted(z[i]) && z[i] <= support) : panel.values;
-      const max = Math.max(...scaled, 0) > 0 ? Math.max(...scaled) : Math.max(...panel.values, 1e-12);
-      const y = value => base - (panelHeight - 4) * Math.min(1, value / max);
-      curveChart.append(svg("text", {x: left, y: y0 - 6, class: "dash-svg-title"}, panel.title),
-        svg("text", {x: W - right, y: y0 - 6, "text-anchor": "end", class: "dash-svg-small"},
-          (n === 2 && start > 0 ? "peak counted " : "peak ") + panel.format(max)));
-      if (panel.kind === "bars") {
-        panel.values.forEach((value, i) => {
-          if (!(value > 0)) return;
-          const height = Math.max(0.6, base - y(value));
-          curveChart.append(svg("rect", {x: x(z[i]) - barWidth / 2, y: base - height, width: barWidth, height,
-            fill: palette[rangeOf(z[i])], opacity: n === 2 && !counted(z[i]) ? 0.25 : 1}));
-        });
-      } else {
-        const path = panel.values.map((value, i) => (i ? "L" : "M") + x(z[i]).toFixed(1) + "," + y(value).toFixed(1)).join(" ");
-        curveChart.append(svg("path", {d: path, class: "dash-svg-line"}));
-      }
-      curveChart.append(svg("line", {x1: left, x2: W - right, y1: base, y2: base, class: "dash-svg-axis"}));
-    });
-    if (activeShowRiskThresholds) {
-      [[minor, "Minor"], [moderate, "Moderate"], [major, "Major"]].forEach(([value, name], i) => {
-        if (!Number.isFinite(value) || value > zMax) return;
-        const flip = x(value) > W - 110;
-        curveChart.append(svg("line", {x1: x(value), x2: x(value), y1: 4 + i * 9, y2: bottom, class: "dash-svg-threshold"}),
-          svg("text", {x: x(value) + (flip ? -3 : 3), y: 10 + i * 9, "text-anchor": flip ? "end" : "start",
-            class: "dash-svg-small"}, name + " " + value.toFixed(2) + " m"));
-      });
-    }
-    const step = zMax > 4 ? 1 : 0.5;
-    for (let tick = 0; tick <= zMax + 1e-9; tick += step) {
-      curveChart.append(svg("line", {x1: x(tick), x2: x(tick), y1: bottom, y2: bottom + 4, class: "dash-svg-axis"}),
-        svg("text", {x: x(tick), y: bottom + 15, "text-anchor": tick === 0 ? "start" : "middle", class: "dash-svg-small"},
-          tick.toFixed(1)));
-    }
-    curveChart.append(svg("text", {x: W / 2, y: H - 3, "text-anchor": "middle", class: "dash-svg-small"},
-      "Water level above MHHW (m)"));
-    const guideLine = svg("line", {y1: top, y2: bottom, class: "dash-svg-guide", visibility: "hidden"});
-    curveChart.append(guideLine);
-
-    curveChart.onmousemove = event => {
-      const box = curveChart.getBoundingClientRect();
-      const level = ((event.clientX - box.left) / box.width * W - left) / plotWidth * zMax;
-      let i = 0;
-      z.forEach((value, k) => { if (Math.abs(value - level) < Math.abs(z[i] - level)) i = k; });
-      guideLine.setAttribute("x1", x(z[i]));
-      guideLine.setAttribute("x2", x(z[i]));
-      guideLine.setAttribute("visibility", "visible");
-      curveTip.replaceChildren(
-        el("div", "dash-tip-title", z[i].toFixed(2) + " m above MHHW · " + categoryNames[rangeOf(z[i])]),
-        el("div", null, "Likelihood density: " + panels[0].format(density[i])),
-        el("div", null, "Damage at this level: " + money(cost[i])),
-        el("div", null, "Contribution: " + money(product[i]) + " per m"),
-        el("div", "dash-muted", z[i] > support ? "Beyond the water-level record" :
-          counted(z[i]) ? "Counted in the expected cost" : "Not counted with the current setting"));
-      curveTip.hidden = false;
-      const wrap = curveWrap.getBoundingClientRect();
-      const tipLeft = event.clientX - wrap.left + 14;
-      curveTip.style.left = Math.max(0, Math.min(wrap.width - curveTip.offsetWidth, tipLeft)) + "px";
-      curveTip.style.top = Math.max(0, event.clientY - wrap.top - curveTip.offsetHeight - 10) + "px";
-    };
-    curveChart.onmouseleave = () => {
-      guideLine.setAttribute("visibility", "hidden");
-      curveTip.hidden = true;
-    };
-
-    const lower = activeRiskMetric === "risk_major" ? major : activeRiskMetric === "risk_moderate" ? moderate :
-      activeRiskMetric === "risk_minor" ? minor : null;
-    if (Number.isFinite(lower) && Number.isFinite(support) && support <= lower) {
-      note.textContent = "The " + riskMetricLabels[activeRiskMetric] + " range starts at " + lower.toFixed(2) +
-        " m, above the highest water level on record here (" + support.toFixed(2) +
-        " m). It has no likelihood estimate, which is not the same as zero hazard.";
-    }
-  };
-
+  // A pilot-city block keeps the page's own panels and charts. Only a state block uses the panel above.
+  const originalSelection = updateRiskSelection;
   function renderDetail() {
-    const view = context();
-    const p = activeRiskSelection;
-    if (view.kind === "state") {
+    if (context().kind === "state") {
       renderStateDetail();
       return;
     }
-    detail.hidden = false;
-    block.hidden = !(view.kind === "city" && p);
-    empty.hidden = !block.hidden;
-    if (block.hidden) {
-      empty.replaceChildren();
-      if (view.kind === "city") {
-        empty.append(el("h3", "dash-heading", "Block details"),
-          el("p", null, "Click a block on the map, or a row in the highest-cost list, to see:"));
-        const list = el("ul");
-        list.append(el("li", null, "its expected flood cost and flood thresholds"),
-          el("li", null, "how that cost splits across the flood ranges"),
-          el("li", null, "what is damaged: structure, contents, business interruption, vehicles, population"),
-          el("li", null, "the likelihood and damage curves behind the number"));
-        empty.append(list);
-      } else {
-        empty.append(el("h3", "dash-heading", "Start here"));
-        const steps = el("ol");
-        steps.append(el("li", null, "Choose a study area: a pin or a shaded state on the map, the Study area list, or a card below the map."),
-          el("li", null, "In a pilot city, the map colors each Census block by its expected flood cost. Switch the flood range above the map."),
-          el("li", null, "Click a block to see where its cost comes from."),
-          el("li", null, "A state works the same way: blocks that carry a modeled cost are colored; pick a place to zoom in."));
-        empty.append(steps, el("p", "dash-muted",
-          "Expected flood cost is the damage modeled at each water level multiplied by how often that level occurs. " +
-          "The dashboard shows how much of it falls below, between and above the Minor, Moderate and Major thresholds."));
-        const more = el("button", "dash-link", "What do the terms mean?");
-        more.type = "button";
-        more.addEventListener("click", () => guide.showModal());
-        empty.append(more);
-      }
-      drawCurveChart(null);
-      drawCostDonut(null);
-      return;
-    }
-    drawCurveChart(p);
-    const status = statusText(p, "probabilistic_risk");
-    const computed = p.risk_status === "computed";
-    statusNote.hidden = !status;
-    statusNote.textContent = status ? status + "." : "";
-    rangeSection.hidden = damageSection.hidden = curveSection.hidden = !computed;
-    tiles.replaceChildren();
-    if (!computed) return;
-    const total = riskValue(p, "probabilistic_risk", activeRiskBiMode, activeRiskDomain);
-    tiles.append(
-      small("Expected flood cost", money(total), "business interruption " +
-        (activeRiskBiMode === "with_bi" ? "included" : "excluded")),
-      small("Flood thresholds", metres(p.z_minor_mhhw_m) + " · " + metres(p.z_moderate_mhhw_m) + " · " +
-        metres(p.z_major_mhhw_m), "Minor · Moderate · Major, above MHHW"),
-      small("Highest level on record", metres(p.z_max_integrated_mhhw), "above MHHW at this block's node"));
-    drawRiskBars(p, activeRiskBiMode);
-    drawCostDonut(p);
+    detail.hidden = true;
+    originalSelection();
   }
   window.updateRiskSelection = renderDetail;
 
