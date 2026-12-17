@@ -92,12 +92,16 @@ test("rejects wrong files and malformed identifiers", async () => {
   assert.throws(() => app.parseLine('"bad,field'), /not closed/);
 });
 
-test("regional page is linked from the city view and its generator", () => {
+test("regional results mount inside the main map page without replacing the existing graphs", () => {
   const base = path.join(__dirname, "..");
   const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
-  assert.ok(html.includes('href="../index.html"'));
-  for (const file of ["docs/index.html", "Scripts/REVA/risk_dashboard.py"]) {
-    const source = fs.readFileSync(path.join(base, file), "utf8");
-    assert.match(source, /City maps · <a href=\\?"assessment\/index\.html\\?">17-state assessment<\/a>/);
+  assert.ok(html.includes("../index.html#regional-results"));
+  const city = fs.readFileSync(path.join(base, "docs/index.html"), "utf8");
+  assert.match(city, /<script src="assessment\/embed\.js" defer>/);
+  assert.match(city, /#regional-results/);
+  for (const graph of ["risk-cost-donut", "risk-curve-chart", "risk-city-comparison", "risk-block-stack"]) {
+    assert.ok(city.includes(graph));
   }
+  const generator = fs.readFileSync(path.join(base, "Scripts/REVA/risk_dashboard.py"), "utf8");
+  assert.ok(generator.includes("regional_assets_url") && generator.includes("#regional-results"));
 });

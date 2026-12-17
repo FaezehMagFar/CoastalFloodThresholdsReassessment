@@ -137,7 +137,7 @@
   }
 
   if (typeof module !== "undefined") module.exports = { parseLine, metricColumns, findBlock, aggregateCSV };
-  if (typeof document === "undefined") return;
+  if (typeof document === "undefined" || !document.getElementById("regional-results")) return;
   const q = id => document.getElementById(id);
   const elem = (type, text, className) => {
     const e = document.createElement(type);
@@ -171,11 +171,13 @@
   }
   const regions = new Map(data.regions.map(g => [g.code, g]));
   const select = q("region");
+  const quickSelect = q("reva-quick-region");
   const stateRows = new Map();
   q("years").textContent = data.years.join("–");
   q("version").textContent = "Results snapshot " + data.version;
   for (const g of data.regions) {
     if (g.code !== "all_17") select.append(new Option(g.name, g.code));
+    quickSelect?.append(new Option(g.name, g.code));
     const tr = rowWith("", [num.format(g.blocks), num.format(g.inventory), num.format(g.common),
       g.inventory ? showPct(g.common / g.inventory) : empty]);
     const button = elem("button", g.name, "state-link");
@@ -192,6 +194,16 @@
   }
 
   function render(g) {
+    select.value = g.code;
+    if (quickSelect) {
+      quickSelect.value = g.code;
+      q("reva-quick-shares").replaceChildren(...cats.map(cat => {
+        const box = elem("div");
+        const [lower, upper] = g.categories[cat].share.map(values => values[0]);
+        box.append(elem("span", labels[cat]), elem("strong", withRange(lower, upper, showPct)));
+        return box;
+      }));
+    }
     q("statistics").replaceChildren(...[
       ["Census blocks", g.blocks], ["With inventoried assets", g.inventory],
       ["Common to all thresholds", g.common], ["Datum-verified comparisons", g.matched]
@@ -243,6 +255,7 @@
     }
   }
   select.addEventListener("change", () => render(regions.get(select.value) ?? data.regions[0]));
+  quickSelect?.addEventListener("change", () => render(regions.get(quickSelect.value) ?? data.regions[0]));
   render(data.regions[0]);
 
   q("download-summary").addEventListener("click", () => {

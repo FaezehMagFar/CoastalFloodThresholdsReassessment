@@ -12,7 +12,7 @@ The deployed site is generated from `docs/index.html`. The reusable dashboard so
 
 ## 17-state assessment
 
-The [regional assessment page](docs/assessment/index.html) adds study coverage, state and category comparisons, separate hydraulic bounds and hazard-sampling intervals, and the evidence status of the original project thresholds. It is separate from the earlier city maps and does not present nominal results as verified warning performance.
+The [main dashboard](https://faezehmagfar.github.io/CoastalFloodThresholdsReassessment/) includes the city map and existing city graphs, followed by [the 17-state results and graphs](https://faezehmagfar.github.io/CoastalFloodThresholdsReassessment/#regional-results) on the same page. The regional section shows study coverage, state and category comparisons, separate hydraulic bounds and hazard-sampling intervals, and the evidence status of the original project thresholds. It does not present nominal results as verified warning performance. The old assessment URL redirects to the regional section of the main dashboard.
 
 - `docs/assessment/data.js` contains only state and study-area aggregates; no block or asset-level result is bundled.
 - To explore a block, open the regional page and select the REVA `nominal_block_threshold_results.csv.gz` export in the block-lookup form. Files remain in the browser and are not sent to GitHub or a server.
@@ -28,3 +28,5 @@ The [regional assessment page](docs/assessment/index.html) adds study coverage, 
 
 To validate the snapshot, CSV export, and local block lookup, run `node --test tests/regional-dashboard.test.cjs`.
 For a browser smoke test, run `node tests/regional-dashboard.browser.mjs "<path to Edge or Chrome>"`. It uses a temporary, isolated browser profile.
+
+When regenerating the production Folium HTML, pass `regional_assets_url="assessment/"` to `build_risk_presentation_dashboard` so the main page loads the same regional assets.

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from html import escape
 from pathlib import Path
 
 import numpy as np
@@ -356,11 +357,13 @@ def _prepare_city(city, risk, risk_no_bi, boundary):
 
 def build_risk_presentation_dashboard(
         run_cities, risk_results, boundary_cache, risk_results_no_bi=None,
-        display_map=True):
+        display_map=True, *, regional_assets_url=None):
     """Build a CONUS dashboard comparing risk with and without HAZUS BI.
 
     The dashboard uses the primary ``integral C_b(Z) p_b(Z) dZ`` result. The
     empirical event-rate sensitivity is intentionally not used for map colour.
+    Set regional_assets_url="assessment/" for the published map page, where
+    versioned regional assets are served next to the generated HTML.
     """
     import folium
 
@@ -606,12 +609,16 @@ def build_risk_presentation_dashboard(
         + '<span><i style="background:#6b6b6b;border-color:#555"></i>'
           'Outside FIM coverage</span>'
     )
+    regional_link = (
+        ' · <a href="#regional-results">17-state results and graphs</a>'
+        if regional_assets_url else ''
+    )
     panel_html = f"""
       <div class="risk-top-panel">
       <div class="risk-brand">
       <div class="risk-brand-copy">
       <div class="risk-panel-title">REVA block probabilistic risk</div>
-      <div class="risk-panel-subtitle">City maps · <a href="assessment/index.html">17-state assessment</a></div>
+      <div class="risk-panel-subtitle">City maps and risk graphs{regional_link}</div>
       </div>
       <button type="button" id="risk-theme-toggle" aria-pressed="false" aria-label="Switch dashboard theme">&#9728; Light</button>
       </div>
@@ -931,6 +938,14 @@ def build_risk_presentation_dashboard(
     </style>
     """
     fmap.get_root().html.add_child(folium.Element(layout_css))
+    if regional_assets_url:
+        prefix = escape(regional_assets_url.rstrip("/") + "/", quote=True)
+        fmap.get_root().header.add_child(folium.Element(
+            f'<link rel="stylesheet" href="{prefix}regional.css">\n'
+            f'<script src="{prefix}data.js" defer></script>\n'
+            f'<script src="{prefix}embed.js" defer></script>\n'
+            f'<script src="{prefix}regional.js" defer></script>'
+        ))
 
     script = f"""
     const riskMap = {fmap.get_name()};
