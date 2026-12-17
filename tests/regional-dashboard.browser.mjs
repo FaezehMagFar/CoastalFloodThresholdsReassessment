@@ -67,30 +67,26 @@ try {
   assert.equal(new URL(url).protocol, pathToFileURL(profile).protocol);
   const nav = await send("Page.navigate", {url});
   assert.equal(nav.errorText, undefined);
-  for (let i = 0; i < 180; i++) {
-    if (await e('Boolean(document.querySelector("#state-coverage tr"))')) break;
+for (let i = 0; i < 180; i++) {
+    if (await e('Boolean(window.REVAStateMap?.has("12"))')) break;
     await delay(100);
   }
   assert.equal(await e('Boolean(document.querySelector(".reva-workbench .leaflet-container"))'), true,
     "Main map did not initialize: " + JSON.stringify(problems.map(x => x.exception?.description?.split("\n")[0] ?? x.text)));
-  assert.equal(await e('Boolean(document.querySelector(".reva-workbench .risk-curve-chart"))'), true);
-  assert.equal(await e('Boolean(document.querySelector(".reva-workbench .risk-cost-donut"))'), true);
-  assert.equal(await e('Boolean(document.querySelector(".reva-workbench .risk-city-comparison"))'), true);
-  assert.equal(await e('Boolean(document.querySelector(".reva-workbench .risk-block-stack"))'), true);
-  assert.ok(await e('document.querySelector("#regional-results").getBoundingClientRect().top >= document.querySelector("#map-dashboard").getBoundingClientRect().bottom - 1'));
-  await e('document.querySelector("#risk-city-select").value = "Boston"; document.querySelector("#risk-city-select").dispatchEvent(new Event("change"));');
-  await e('riskLayers.Boston.blocks.getLayers().find(layer => layer.feature?.properties?.risk_status === "computed")?.fire("click"); void 0;');
-  assert.match(await e('document.querySelector(".risk-curve-heading").textContent'), /Boston/);
-  assert.ok(await e('document.querySelector(".risk-curve-chart").children.length > 0'));
-  assert.ok(await e('document.querySelector(".risk-cost-donut").children.length > 0'));
-  assert.equal(await e('document.querySelectorAll("#state-coverage tr").length'), 18);
-  assert.match(await e('document.querySelector("#statistics").textContent'), /1,203,327/);
-  assert.match(await e('document.querySelector("#share-chart").textContent'), /92.67% to 98.77%/);
-  assert.match(await e('document.querySelector(".risk-analysis-panel #reva-quick-shares").textContent'), /92.67% to 98.77%/);
-  await e('document.querySelector("#reva-quick-region").value = "12";document.querySelector("#reva-quick-region").dispatchEvent(new Event("change"));');
-  assert.match(await e('document.querySelector("#statistics").textContent'), /273,052/);
-  assert.match(await e('document.querySelector("#coverage-note").textContent'), /^Florida:/);
-  assert.equal(await e('document.querySelector("#region").value'), "12");
+  assert.equal(await e('document.querySelector("#risk-city-select optgroup:last-child").children.length'), 18);
+  assert.ok(await e('!document.querySelector("#regional-results")'), "no second dashboard or appended regional page");
+  assert.ok(await e('Array.from(document.querySelector("#risk-city-select").options).some(o=>o.textContent==="Boston")'));
+
+  const clicked = await e('var chosen = false; riskMap.eachLayer(layer => { if (layer.feature?.properties?.code==="12") { layer.fire("click"); chosen=true; } }); chosen;');
+  assert.equal(clicked, true, "clickable Florida footprint is on the actual map");
+  assert.equal(await e('document.querySelector("#risk-city-select").value'), "reva-state:12");
+  assert.ok(await e('document.querySelector(".reva-workbench").classList.contains("reva-state-mode")'));
+  assert.match(await e('document.querySelector(".risk-analysis-panel .reva-state-graphs").textContent'), /Florida · consequence graphs/);
+  assert.match(await e('document.querySelector(".risk-city-panel .reva-state-coverage").textContent'), /273,052 common blocks/);
+  assert.ok(await e('getComputedStyle(document.querySelector(".risk-curve-chart")).display === "none"'),
+    "do not show a pilot curve for the selected state");
+  await e('document.querySelector("#reva-state-category").value="major";document.querySelector("#reva-state-category").dispatchEvent(new Event("change"));');
+  assert.match(await e('document.querySelector(".reva-state-graphs").textContent'), /Major threshold · conditional modeled amounts/);
 
   const cols = ["GEOID", "state_fips", "inventoried_asset_count", "status",
     "datum_matched_status", "path_min_direct", "stage_max_direct"];
@@ -105,24 +101,34 @@ try {
   }
   const fixture = cols.join(",") + "\n" + cells.join(",") + "\n";
   await e('var transfer = new DataTransfer(); transfer.items.add(new File([' + JSON.stringify(fixture) +
-    '], "sample.csv", {type:"text/csv"})); document.querySelector("#block-file").files=transfer.files;' +
-    'document.querySelector("#block-id").value="120010001001001"; document.querySelector("#lookup-form").requestSubmit();');
+    '], "sample.csv", {type:"text/csv"})); document.querySelector("#reva-state-block-file").files=transfer.files;' +
+    'document.querySelector("#reva-state-block-geoid").value="120010001001001"; document.querySelector(".reva-state-form").requestSubmit();');
   for (let i = 0; i < 40; i++) {
-    if (await e('document.querySelector("#lookup-message").textContent === "Block found."')) break;
+    if (await e('Boolean(document.querySelector(".reva-state-block .reva-state-form + p + div table"))')) break;
     await delay(50);
   }
-  const block = await e('document.querySelector("#block-results").textContent');
-  assert.match(block, /120010001001001 · Florida/);
+  const block = await e('document.querySelector(".reva-state-block").textContent');
+  assert.match(block, /120010001001001 · Major project threshold/);
   assert.match(block, /Missing or conflicting original threshold/);
   assert.match(block, /Not estimated/);
+
+  await e('document.querySelector("#risk-city-select").value = "Boston"; document.querySelector("#risk-city-select").dispatchEvent(new Event("change"));');
+  await e('riskLayers.Boston.blocks.getLayers().find(layer => layer.feature?.properties?.risk_status === "computed")?.fire("click"); void 0;');
+  assert.match(await e('document.querySelector(".risk-curve-heading").textContent'), /Boston/);
+  assert.ok(await e('document.querySelector(".risk-curve-chart").children.length > 0'));
+  assert.ok(await e('document.querySelector(".risk-cost-donut").children.length > 0'));
+  assert.ok(await e('getComputedStyle(document.querySelector(".reva-state-graphs")).display === "none"'));
 
   await send("Emulation.setDeviceMetricsOverride", {
     width: 375, height: 812, deviceScaleFactor: 1, mobile: true
   });
+  await e('selectRiskCity("reva-state:all_17"); void 0;');
   await delay(100);
   assert.ok(await e("document.documentElement.scrollWidth <= 375"), "responsive page has no horizontal overflow");
+  assert.match(await e('document.querySelector(".reva-state-graphs").textContent'), /All 17 states/);
   assert.deepEqual(problems, []);
-  console.log("PASS: main map and original Boston graphs, regional result selection, private block lookup, and mobile width.");
+  console.log("PASS: map selection of Florida, state graphs and lookup, Boston block graphs restored, and mobile layout.");
+
 } finally {
   if (ws?.readyState === WebSocket.OPEN && shutdown) await shutdown();
   ws?.close();

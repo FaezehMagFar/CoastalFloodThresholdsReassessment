@@ -95,13 +95,24 @@ test("rejects wrong files and malformed identifiers", async () => {
 test("regional results mount inside the main map page without replacing the existing graphs", () => {
   const base = path.join(__dirname, "..");
   const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
-  assert.ok(html.includes("../index.html#regional-results"));
+  assert.ok(html.includes("../index.html#state=all_17"));
   const city = fs.readFileSync(path.join(base, "docs/index.html"), "utf8");
   assert.match(city, /<script src="assessment\/embed\.js" defer>/);
-  assert.match(city, /#regional-results/);
+  assert.match(city, /#state=all_17/);
   for (const graph of ["risk-cost-donut", "risk-curve-chart", "risk-city-comparison", "risk-block-stack"]) {
     assert.ok(city.includes(graph));
   }
   const generator = fs.readFileSync(path.join(base, "Scripts/REVA/risk_dashboard.py"), "utf8");
-  assert.ok(generator.includes("regional_assets_url") && generator.includes("#regional-results"));
+  assert.ok(generator.includes("regional_assets_url") && generator.includes("#state=all_17"));
+  const shapes = {window: {}};
+  vm.runInNewContext(fs.readFileSync(path.join(dir, "footprints.js"), "utf8"), shapes);
+  const features = shapes.window.REVA_STATE_FOOTPRINTS.features;
+  assert.equal(features.length, 17);
+  assert.deepEqual(Array.from(features, f => f.properties.code),
+    Array.from(data.regions.slice(1), g => g.code));
+  for (const f of features) {
+    assert.equal(f.geometry.type, "MultiPolygon");
+    assert.ok(f.geometry.coordinates.length > 0);
+    assert.deepEqual(Object.keys(f.properties).sort(), ["code", "name"]);
+  }
 });

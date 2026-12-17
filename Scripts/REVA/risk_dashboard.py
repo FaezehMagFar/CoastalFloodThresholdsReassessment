@@ -610,7 +610,7 @@ def build_risk_presentation_dashboard(
           'Outside FIM coverage</span>'
     )
     regional_link = (
-        ' · <a href="#regional-results">17-state results and graphs</a>'
+        ' · <a href="#state=all_17">17-state study</a>'
         if regional_assets_url else ''
     )
     panel_html = f"""
@@ -624,7 +624,7 @@ def build_risk_presentation_dashboard(
       </div>
       <div class="risk-top-fields">
       <div class="risk-top-field">
-      <label for="risk-city-select">Study city</label>
+      <label for="risk-city-select">Study area</label>
       <select id="risk-city-select">
         <option value="__overview__">CONUS overview</option>
         {''.join(options)}
@@ -943,8 +943,9 @@ def build_risk_presentation_dashboard(
         fmap.get_root().header.add_child(folium.Element(
             f'<link rel="stylesheet" href="{prefix}regional.css">\n'
             f'<script src="{prefix}data.js" defer></script>\n'
-            f'<script src="{prefix}embed.js" defer></script>\n'
-            f'<script src="{prefix}regional.js" defer></script>'
+            f'<script src="{prefix}footprints.js" defer></script>\n'
+            f'<script src="{prefix}regional.js" defer></script>\n'
+            f'<script src="{prefix}embed.js" defer></script>'
         ))
 
     script = f"""
@@ -1419,23 +1420,29 @@ def build_risk_presentation_dashboard(
         spec.water.toLocaleString() + ' water-only excluded';
     }}
     function selectRiskCity(cityName) {{
+      const stateCode = cityName.startsWith('reva-state:') ? cityName.slice(11) : null;
+      const stateMode = !!(stateCode && window.REVAStateMap?.has(stateCode));
+      if (!stateMode && cityName !== '__overview__' && !riskLayers[cityName]) return;
+      window.REVAStateMap?.leave(stateMode || cityName === '__overview__');
       Object.keys(riskLayers).forEach(function(name) {{
         riskMap.removeLayer(riskLayers[name].blocks);
         riskMap.removeLayer(riskLayers[name].boundary);
         riskMap.removeLayer(riskLayers[name].nodes);
         riskMap.removeLayer(riskLayers[name].thresholds);
       }});
-      if (cityName === '__overview__') {{
+      if (cityName === '__overview__' || stateMode) {{
         activeRiskCity = null;
         activeRiskSelection = null;
         activeRiskLayer = null;
-        riskMap.setView([39.5,-98.35],4);
-        riskPanel.querySelector('.risk-current').textContent = 'Select a city.';
+        if (!stateMode) riskMap.setView([39.5,-98.35],4);
+        riskPanel.querySelector('#risk-city-select').value = '__overview__';
+        riskPanel.querySelector('.risk-current').textContent = 'Select a pilot city or a regional study area.';
         riskPanel.querySelector('.risk-block-stack').innerHTML = '';
         riskPanel.querySelector('.risk-bars').innerHTML = '';
         riskPanel.querySelector('.risk-selected').textContent = 'Click a Census block for block-specific values.';
         drawCurveChart(null);
         drawCostDonut(null);
+        if (stateMode) window.REVAStateMap.show(stateCode);
         return;
       }}
       activeRiskCity = cityName;

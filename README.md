@@ -12,10 +12,12 @@ The deployed site is generated from `docs/index.html`. The reusable dashboard so
 
 ## 17-state assessment
 
-The [main dashboard](https://faezehmagfar.github.io/CoastalFloodThresholdsReassessment/) includes the city map and existing city graphs, followed by [the 17-state results and graphs](https://faezehmagfar.github.io/CoastalFloodThresholdsReassessment/#regional-results) on the same page. The regional section shows study coverage, state and category comparisons, separate hydraulic bounds and hazard-sampling intervals, and the evidence status of the original project thresholds. It does not present nominal results as verified warning performance. The old assessment URL redirects to the regional section of the main dashboard.
+The [main dashboard](https://faezehmagfar.github.io/CoastalFloodThresholdsReassessment/) has one **Study area** selector for pilot cities and the 17-state study. Click a pilot-city marker to see its block map and curves, or click a study-area footprint (or choose a state from the same selector) to see that state's coverage, threshold-consequence graphs, and hazard-sampling intervals in the same analysis panels. [All 17 states](https://faezehmagfar.github.io/CoastalFloodThresholdsReassessment/#state=all_17) opens the pooled comparison in the same dashboard. The earlier assessment URL redirects to this view.
+
+Regional data are preliminary: they are not datum-matched or verified station-warning performance. City and state methods are not pooled. The display footprints clip [2025 TIGER state lines](https://www2.census.gov/geo/tiger/TIGER2025/STATE/) to the approved REVA domains and simplify them for navigation; they are not block-level coverage or inundation surfaces.
 
 - `docs/assessment/data.js` contains only state and study-area aggregates; no block or asset-level result is bundled.
-- To explore a block, open the regional page and select the REVA `nominal_block_threshold_results.csv.gz` export in the block-lookup form. Files remain in the browser and are not sent to GitHub or a server.
+- To inspect a block's 17-state result, choose a state and select the REVA `nominal_block_threshold_results.csv.gz` export in the block-lookup control. Files remain in the browser and are not sent to GitHub or a server.
 - To rebuild the aggregate snapshot from the verified result tables, run:
 
   ```sh
