@@ -1,0 +1,228 @@
+/* Look and layout of the dashboard. Loaded after regional.css; uses the page's --reva-* theme colors. */
+:root { --dash-accent: #1b64be; --dash-accent-soft: #e8f1fc; --dash-grid: #e7eaee; --dash-axis: #b9c1c9; }
+html[data-reva-theme="dark"] { --dash-accent: #84b9f3; --dash-accent-soft: #1d3350; --dash-grid: #2d3a47; --dash-axis: #56626e; }
+
+.reva-workbench [hidden], .risk-map-legend[hidden] { display: none !important; }
+.reva-workbench {
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+  grid-template-rows: auto auto auto minmax(420px, 60vh) auto;
+  grid-template-areas: "brand brand" "kpi kpi" "tools graphs" "map graphs" "bars graphs";
+  gap: 12px; padding: 14px; max-width: 1760px; margin: 0 auto;
+}
+.reva-workbench .reva-risk-panel, .dash-guide {
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.reva-workbench .risk-top-panel, .reva-workbench .risk-map-toolbar,
+.reva-workbench .risk-analysis-panel, .reva-workbench .risk-bottom-panel, .dash-kpi {
+  border-radius: 12px; box-shadow: 0 1px 2px rgba(38, 52, 67, .06);
+}
+.reva-workbench .folium-map { border: 1px solid var(--reva-border); border-radius: 12px; overflow: hidden; }
+.reva-workbench .leaflet-control-layers { display: none; }
+.reva-workbench .risk-analysis-panel {
+  position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 24px); padding: 16px;
+}
+.reva-workbench .risk-bottom-panels { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.reva-workbench .risk-bottom-panel { padding: 16px; }
+
+/* Header */
+.reva-workbench .risk-top-panel { grid-template-columns: minmax(260px, 1fr) minmax(0, 1.5fr); padding: 14px 16px; }
+.reva-workbench .risk-brand { grid-template-columns: 1fr auto auto; align-items: center; }
+.reva-workbench .risk-panel-title { font-size: 19px; font-weight: 650; letter-spacing: -.2px; }
+.reva-workbench .risk-panel-subtitle { max-width: 520px; }
+.reva-workbench .risk-top-fields label, .dash-inline-field label {
+  font-size: 12px; font-weight: 600; color: var(--reva-muted);
+}
+.reva-workbench select { padding: 8px 10px; border-radius: 8px; font: inherit; }
+.dash-guide-button, .reva-workbench #risk-theme-toggle, .dash-clear {
+  border: 1px solid var(--reva-border); border-radius: 8px; background: var(--reva-soft);
+  color: var(--reva-text); padding: 6px 10px; font: inherit; white-space: nowrap; cursor: pointer;
+}
+.dash-guide-button:hover, .reva-workbench #risk-theme-toggle:hover, .dash-clear:hover { border-color: var(--dash-accent); }
+
+/* Headline numbers */
+.dash-kpis { grid-area: kpi; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.dash-kpi { padding: 12px 16px; background: var(--reva-panel); border: 1px solid var(--reva-border); min-width: 0; }
+.dash-kpi-label { font-size: 12px; font-weight: 600; color: var(--reva-muted); }
+.dash-kpi-value { margin: 2px 0; font-size: 24px; font-weight: 650; line-height: 1.2; color: var(--reva-heading);
+  overflow-wrap: anywhere; }
+.dash-kpi-note { font-size: 12px; color: var(--reva-muted); }
+
+/* Map toolbar */
+.reva-workbench .risk-control-label { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
+.reva-workbench .risk-metric-controls { gap: 0; border: 1px solid var(--reva-border); border-radius: 8px; overflow: hidden; }
+.reva-workbench .risk-metric-controls button { border: 0; border-radius: 0; padding: 7px 6px;
+  border-left: 1px solid var(--reva-border); background: var(--reva-panel); }
+.reva-workbench .risk-metric-controls button:first-child { border-left: 0; }
+.reva-workbench .risk-metric-controls button.active { background: var(--dash-accent); color: #fff;
+  font-weight: 600; box-shadow: none; }
+html[data-reva-theme="dark"] .reva-workbench .risk-metric-controls button.active { color: #0f151c; }
+.reva-workbench .risk-current { margin-top: 8px; white-space: normal; }
+.reva-workbench .risk-overlay-controls input, .reva-workbench .risk-curve-controls input { accent-color: var(--dash-accent); }
+
+/* Map legend and hover */
+.reva-workbench .risk-map-legend { width: auto; min-width: 176px; max-width: 230px; padding: 10px 12px; font-size: 12px; line-height: 1.3; }
+.reva-workbench .risk-map-legend i { border-radius: 2px; height: 11px; }
+.dash-legend-note { margin: 2px 0 5px; color: var(--reva-muted); font-size: 11px; }
+.leaflet-tooltip.dash-tip, .dash-tip { padding: 8px 10px; border: 1px solid var(--reva-border); border-radius: 8px;
+  background: var(--reva-panel); color: var(--reva-text); box-shadow: 0 4px 14px rgba(38, 52, 67, .18);
+  font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.leaflet-tooltip.dash-tip::before { display: none; }
+.dash-tip-body { min-width: 170px; }
+.dash-tip-title { font-weight: 650; color: var(--reva-heading); }
+.dash-tip-value { font-size: 17px; font-weight: 650; color: var(--reva-heading); }
+.dash-tip-hint { margin-top: 4px; color: var(--reva-muted); font-size: 11px; }
+.dash-muted { color: var(--reva-muted); font-size: 12px; margin: 2px 0 8px; }
+
+/* Shared marks */
+.dash-stack { display: flex; gap: 2px; height: 18px; border-radius: 4px; overflow: hidden; background: var(--reva-track); }
+.dash-stack i { display: flex; align-items: center; justify-content: center; min-width: 0; height: 100%; }
+.dash-stack b { font-size: 11px; font-weight: 600; font-style: normal; white-space: nowrap; }
+.dash-stack-small { height: 8px; margin: 6px 0 3px; }
+.dash-track { display: block; height: 10px; border-radius: 4px; overflow: hidden; background: var(--reva-track); }
+.dash-track i { display: block; height: 100%; border-radius: 4px; }
+.dash-heading { margin: 0 0 2px; font-size: 14px; font-weight: 650; color: var(--reva-heading); }
+
+/* Pilot-city comparison */
+.reva-workbench .risk-bottom-panel .risk-section-title { font-size: 14px; font-weight: 650; }
+.dash-city-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 68px; gap: 10px; align-items: center;
+  width: 100%; margin: 2px 0; padding: 5px 6px; border: 0; border-radius: 6px; background: none;
+  color: var(--reva-text); font: inherit; text-align: left; cursor: pointer; }
+.dash-city-row:hover, .dash-rank-row:hover, .dash-card:hover { background: var(--reva-soft); }
+.dash-city-row.active, .dash-rank-row.active { background: var(--dash-accent-soft); }
+.dash-city-row.active .dash-city-name { font-weight: 650; }
+.dash-city-total, .dash-rank-value, .dash-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.reva-workbench .risk-category-legend { gap: 6px 14px; margin-top: 10px; }
+.reva-workbench .risk-category-legend i { width: 12px; height: 10px; }
+.dash-legend-end { margin-left: auto; }
+
+/* Highest-cost blocks and study-area cards */
+.dash-rank-list { list-style: none; margin: 0; padding: 0; }
+.dash-rank-row { display: grid; grid-template-columns: 18px 124px minmax(0, 1fr) 62px; gap: 8px; align-items: center;
+  width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--reva-text);
+  font: inherit; text-align: left; cursor: pointer; }
+.dash-rank-n { color: var(--reva-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.dash-geoid { font: 12px ui-monospace, Consolas, monospace; }
+.dash-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.dash-card { display: grid; gap: 1px; padding: 10px 12px; border: 1px solid var(--reva-border); border-radius: 10px;
+  background: var(--reva-panel); color: var(--reva-text); font: inherit; text-align: left; cursor: pointer; }
+.dash-card:hover { border-color: var(--dash-accent); }
+.dash-card .dash-muted { margin: 0; }
+.dash-card-value { font-size: 17px; font-weight: 650; color: var(--reva-heading); }
+.dash-card-wide { grid-column: 1 / -1; }
+
+/* Selected block */
+.dash-empty ol, .dash-empty ul { margin: 6px 0 10px; padding-left: 20px; }
+.dash-empty li { margin: 4px 0; }
+.dash-link { padding: 0; border: 0; background: none; color: var(--dash-accent); font: inherit;
+  text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+.dash-block-head { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+.reva-workbench .risk-curve-heading { margin: 0; text-align: left; font-size: 15px; font-weight: 650; }
+.reva-workbench .risk-curve-subheading { margin: 0; text-align: left; font-size: 12px; min-height: 0; }
+.dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.dash-tile { padding: 8px 10px; border: 1px solid var(--reva-divider); border-radius: 8px; background: var(--reva-soft); }
+.dash-tile-value { font-size: 16px; font-weight: 650; color: var(--reva-heading); }
+.dash-status { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--reva-soft); }
+.dash-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--reva-divider); }
+.dash-section h3 { margin: 0 0 2px; font-size: 14px; font-weight: 650; color: var(--reva-heading); }
+.dash-bar-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 112px; gap: 8px; align-items: center; margin: 5px 0; }
+.dash-inline-field { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; margin: 6px 0 10px; }
+.dash-inline-field label { margin: 0; }
+.reva-workbench .risk-cost-donut, .reva-workbench .risk-curve-chart { border: 0; border-radius: 0; margin: 0; background: none; }
+.reva-workbench .risk-cost-donut text { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--reva-text); }
+.reva-workbench .risk-cost-donut .dash-svg-value { font-variant-numeric: tabular-nums; }
+.dash-svg-track { fill: var(--reva-track); }
+.dash-curve-wrap { position: relative; margin-top: 8px; }
+.dash-curve-tip { position: absolute; z-index: 5; width: max-content; max-width: 240px; pointer-events: none; }
+.reva-workbench .risk-curve-chart text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--reva-muted); }
+.reva-workbench .risk-curve-chart .dash-svg-title { font-size: 12px; font-weight: 600; fill: var(--reva-heading); }
+.dash-svg-line { fill: none; stroke: var(--reva-heading); stroke-width: 2; stroke-linejoin: round; }
+.dash-svg-axis { stroke: var(--dash-axis); stroke-width: 1; }
+.dash-svg-threshold { stroke: var(--reva-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.dash-svg-guide { stroke: var(--reva-heading); stroke-width: 1; }
+.dash-svg-unknown { fill: var(--reva-track); opacity: .8; }
+.reva-workbench .risk-curve-controls { justify-content: flex-start; }
+.reva-workbench .risk-cost-note, .reva-workbench .risk-curve-note { color: var(--reva-muted); font-size: 12px; }
+
+/* State view */
+.reva-state-mode .risk-curve-chart, .reva-state-mode .risk-cost-donut { display: none !important; }
+.reva-places { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+.reva-places-label { font-weight: 600; color: var(--reva-muted); margin-right: 2px; }
+.reva-places button, .reva-mode-pane .reva-rank-row { font: inherit; cursor: pointer; }
+.reva-places button { border: 1px solid var(--reva-border); border-radius: 999px; padding: 4px 11px;
+  background: var(--reva-panel); color: var(--reva-text); }
+.reva-places button:hover { border-color: var(--dash-accent); background: var(--dash-accent-soft); }
+.reva-places button.reva-place-pilot { border-color: var(--dash-accent); color: var(--dash-accent); font-weight: 600; }
+.reva-state-lead { margin: 6px 0 10px; padding: 10px 12px; border-radius: 8px; background: var(--reva-soft);
+  font-size: 14px; color: var(--reva-heading); }
+.reva-mode-pane .reva-rank-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 128px; gap: 8px;
+  align-items: center; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none;
+  color: var(--reva-text); text-align: left; }
+.reva-mode-pane .reva-rank-row:hover { background: var(--reva-soft); }
+.reva-rank-row .reva-track { height: 10px; border-radius: 4px; }
+.reva-rank-row strong { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.reva-block-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 6px 0; }
+.reva-block-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.reva-block-legend i { width: 14px; height: 10px; border-radius: 2px; }
+.reva-color-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 6px 0; }
+.reva-state-heading { font-size: 15px; }
+.reva-state-graphs h3 { font-size: 14px; margin-top: 14px; }
+
+/* Guide */
+.dash-guide { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 20px 22px;
+  border: 1px solid var(--reva-border); border-radius: 14px; background: var(--reva-panel); color: var(--reva-text); }
+.dash-guide::backdrop { background: rgba(15, 21, 28, .45); }
+.dash-guide h2 { margin: 0 0 8px; font-size: 18px; color: var(--reva-heading); }
+.dash-guide dl { margin: 12px 0; display: grid; grid-template-columns: minmax(110px, 150px) 1fr; gap: 8px 14px; }
+.dash-guide dt { font-weight: 650; color: var(--reva-heading); }
+.dash-guide dd { margin: 0; }
+.dash-guide button { border: 1px solid var(--reva-border); border-radius: 8px; padding: 7px 14px;
+  background: var(--dash-accent); color: #fff; font: inherit; cursor: pointer; }
+
+@media (max-width: 1100px) {
+  .reva-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(320px, 52vh) auto auto;
+    grid-template-areas: "brand" "kpi" "tools" "map" "graphs" "bars";
+    padding: 8px;
+  }
+  .reva-workbench .risk-analysis-panel { position: static; max-height: none; }
+  .reva-workbench .risk-top-panel { grid-template-columns: minmax(0, 1fr); }
+  .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+@media (max-width: 650px) {
+  .reva-workbench .risk-bottom-panels { grid-template-columns: minmax(0, 1fr); }
+  .reva-workbench .risk-top-fields { grid-template-columns: minmax(0, 1fr); }
+  .reva-workbench .risk-metric-controls { gap: 4px; border: 0; overflow: visible; }
+  .reva-workbench .risk-metric-controls button, .reva-workbench .risk-metric-controls button:first-child {
+    border: 1px solid var(--reva-border); border-radius: 8px; }
+  .dash-kpi-value { font-size: 20px; }
+  .dash-guide dl { grid-template-columns: 1fr; gap: 2px 0; }
+  .dash-guide dd { margin-bottom: 8px; }
+  .dash-rank-row { grid-template-columns: 18px 118px minmax(0, 1fr) 58px; }
+  .reva-mode-pane .reva-rank-row { grid-template-columns: 92px minmax(0, 1fr) 112px; }
+}
+
+/* A state with block values uses the pilot-city controls and panels. */
+.reva-state-mode.reva-state-values .risk-map-toolbar-row { display: grid !important; grid-template-columns: minmax(0, 1fr); }
+.reva-state-mode.reva-state-values .risk-map-layer-group { display: none !important; }
+.reva-state-mode.reva-state-values .risk-analysis-panel > .dash-detail:not([hidden]),
+.reva-state-mode.reva-state-values .risk-block-panel > .dash-rank { display: block !important; }
+.reva-state-mode.reva-state-values .dash-detail { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--reva-divider); }
+.reva-state-mode.reva-state-values .dash-rank { margin-bottom: 14px; }
+.dash-demo { position: absolute; z-index: 800; top: 10px; left: 50%; transform: translateX(-50%); padding: 4px 12px;
+  border-radius: 999px; background: #b42318; color: #fff; font: 700 12px/1.4 system-ui, sans-serif;
+  letter-spacing: .02em; pointer-events: none; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.dash-demo[hidden] { display: none; }
+.reva-category-field { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 14px 0 0; font-size: 12px;
+  color: var(--reva-muted); }
+.reva-category-field select { width: auto; }
+
+/* Basemap switch on the map */
+.dash-basemap { display: flex; border: 1px solid var(--reva-border); border-radius: 8px; overflow: hidden;
+  background: var(--reva-panel, #fff); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+.dash-basemap button { border: 0; border-left: 1px solid var(--reva-border); padding: 5px 10px; background: transparent;
+  color: var(--reva-text); font: 600 12px/1.3 system-ui, sans-serif; cursor: pointer; }
+.dash-basemap button:first-child { border-left: 0; }
+.dash-basemap button.active { background: var(--dash-accent); color: #fff; }
+html[data-reva-theme="dark"] .dash-basemap button.active { color: #0f151c; }
+.dash-basemap button:focus-visible { outline: 2px solid #3288bd; outline-offset: -2px; }

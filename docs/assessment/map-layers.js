@@ -13,6 +13,7 @@
   ];
   const blockStyle = {color: "#263f50", opacity: .86, weight: .8,
     fillColor: "#f8fafc", fillOpacity: .09};
+  const picked = {color: "#145797", opacity: 1, weight: 2.2};
   const label = (title, input) => {
     const e = document.createElement("label");
     e.append(input, document.createTextNode(" " + title));
@@ -77,6 +78,9 @@
     const maskPane = pane(map, "reva-snapshot-mask", 407, false);
     const blockPane = pane(map, "reva-census-blocks", 415, true);
     const pointPane = pane(map, "reva-threshold-points", 435, true);
+    const coveragePane = pane(map, "reva-block-coverage", 405, true);
+    const cellPane = pane(map, "reva-block-cells", 406, false);
+    const coverageRenderer = L.svg({pane: coveragePane, padding: 0.1});
     const renderer = L.canvas({pane: blockPane, tolerance: 3, padding: 0.1});
     const pointRenderer = L.canvas({pane: pointPane, tolerance: 2, padding: 0.12});
     const section = elem("div");
@@ -117,6 +121,14 @@
     let scope = null, image = null, blockPopup = null, pointPopup = null, refreshing = 0;
     let selected = null, pointData, blockExtents, pointGroup;
     let blockMessage = "", fimMessage = "";
+    let coverage = null, coverageScope = null, paint = null, pending = null;
+    // With block values set by setPaint, blocks appear one zoom level later; map cells stand in below that.
+    const blockZoom = () => paint?.cells ? zoom + 1 : zoom;
+    // Plain outlines turn white on satellite imagery, where the dark ones disappear.
+    const plain = () => map.getContainer().dataset.revaBasemap === "imagery" ?
+      {...blockStyle, color: "#ffffff", opacity: .95, weight: 1, fillColor: "#ffffff", fillOpacity: .14} : blockStyle;
+    const styleOf = id => paint ? paint.style(id) : plain();
+    const pickedStyle = id => paint ? paint.selected : {...picked, fillColor: "#55a7e0", fillOpacity: .27};
     const indexes = new Map(), tiles = new Map(), wholePacks = new Map(), domainMap = new Map();
     for (const f of catalog.fim) domainMap.set(f.domain, f);
 
@@ -260,6 +272,115 @@
       return result;
     }
 
+    // Select a block. On a painted map its details go to the page; otherwise a popup names it.
+    function pick(feature, latlng) {
+      const geoid = feature.revaBlock, domain = feature.revaDomain;
+      if (selected) selected.setStyle(styleOf(selected.revaBlock) || plain());
+      selected = feature;
+      feature.setStyle(pickedStyle(geoid)).bringToFront();
+      if (blockPopup) map.removeLayer(blockPopup);
+      blockPopup = null;
+      if (!paint) {
+        const body = elem("div");
+        body.append(elem("strong", "Census block " + geoid),
+          elem("div", domain + " · study block outline"));
+        if ([...domains.options].some(option => option.value === domain)) {
+          const snapshot = elem("button", "Show this domain’s FIM snapshot");
+          snapshot.type = "button";
+          snapshot.addEventListener("click", () => {
+            domains.value = domain;
+            fim.checked = true;
+            showMask();
+          });
+          body.append(snapshot);
+        }
+        blockPopup = L.popup({maxWidth: 260}).setLatLng(latlng || feature.getBounds().getCenter())
+          .setContent(body).openOn(map);
+      }
+      selectBlock(geoid, domain);
+    }
+
+    // Below block zoom a painted map shows small cells, each in the color of its highest-cost block.
+    const cells = new Map();   // bucket "x/y" -> one flat [x, y, …] list per color class
+    let cellClass = new Map(), cellLayer = null;
+    function indexCells() {
+      cells.clear();
+      cellClass = new Map();
+      const source = paint?.cells;
+      if (!source) return;
+      for (let i = 0; i < source.x.length; i++) {
+        const cls = source.cls[i];
+        if (cls < 0) continue;
+        const key = source.x[i] * 65536 + source.y[i];
+        if (!(cellClass.get(key) >= cls)) cellClass.set(key, cls);
+      }
+      for (const [key, cls] of cellClass) {
+        const cx = Math.floor(key / 65536), cy = key % 65536;
+        const bucket = (cx >> 6) + "/" + (cy >> 6);
+        if (!cells.has(bucket)) cells.set(bucket, source.colors.map(() => []));
+        cells.get(bucket)[cls].push(cx, cy);
+      }
+    }
+    const CellLayer = L.GridLayer.extend({
+      createTile(coords) {
+        const tile = document.createElement("canvas");
+        tile.width = tile.height = 256;
+        const source = paint?.cells;
+        if (!source) return tile;
+        const ctx = tile.getContext("2d");
+        const bucketZoom = source.zoom - 6;
+        const step = 256 * 2 ** (coords.z - source.zoom);   // screen pixels per cell
+        const size = Math.max(step, 3.2), pad = (size - step) / 2;
+        const span = coords.z >= bucketZoom ? 1 : 2 ** (bucketZoom - coords.z);
+        const shift = Math.max(0, coords.z - bucketZoom);
+        const bx0 = (coords.x >> shift) * span, by0 = (coords.y >> shift) * span;
+        for (let cls = 0; cls < source.colors.length; cls++) {
+          ctx.fillStyle = source.colors[cls];
+          for (let bx = bx0; bx < bx0 + span; bx++) {
+            for (let by = by0; by < by0 + span; by++) {
+              const list = cells.get(bx + "/" + by)?.[cls];
+              if (!list) continue;
+              for (let k = 0; k < list.length; k += 2) {
+                const px = list[k] * step - coords.x * 256 - pad, py = list[k + 1] * step - coords.y * 256 - pad;
+                if (px < 256 && py < 256 && px + size > 0 && py + size > 0) ctx.fillRect(px, py, size, size);
+              }
+            }
+          }
+        }
+        return tile;
+      }
+    });
+    function syncCells() {
+      // Shown only below block zoom. The layer sets no zoom limit of its own: Leaflet would
+      // apply it to the whole map whenever the basemap is switched.
+      const show = !!(scope && blocks.checked && paint?.cells && map.getZoom() < blockZoom());
+      if (!show) {
+        if (cellLayer) map.removeLayer(cellLayer);
+        return;
+      }
+      cellLayer ??= new CellLayer({pane: cellPane, updateWhenZooming: false, opacity: .95});
+      if (map.hasLayer(cellLayer)) cellLayer.redraw();
+      else cellLayer.addTo(map);
+    }
+    // True when a painted cell lies within a few screen pixels of this map position.
+    function cellNear(latlng) {
+      const source = paint?.cells;
+      if (!source || !scope || !blocks.checked || map.getZoom() >= blockZoom()) return false;
+      const p = map.project(latlng, source.zoom);
+      const cx = Math.floor(p.x / 256), cy = Math.floor(p.y / 256);
+      const reach = Math.min(8, Math.ceil(5 / (256 * 2 ** (map.getZoom() - source.zoom))));
+      for (let dx = -reach; dx <= reach; dx++) {
+        for (let dy = -reach; dy <= reach; dy++) if (cellClass.has((cx + dx) * 65536 + cy + dy)) return true;
+      }
+      return false;
+    }
+    map.on("click", event => {
+      if (cellNear(event.latlng)) map.setView(event.latlng, Math.max(map.getZoom() + 2, zoom + 2), {animate: false});
+    });
+    map.on("mousemove", event => {
+      if (cellNear(event.latlng)) map.getContainer().style.cursor = "pointer";
+    });
+
     async function addTile(x, y, code, index) {
       const key = code + ":" + x + "/" + y;
       const controller = new AbortController();
@@ -274,37 +395,30 @@
             tiles.get(key) !== task) return;
         const group = L.layerGroup();
         const scale = 256 / index.extent;
+        let wanted = null;
         for (const [geoid, domain, multipolygon] of rows) {
           if (!/^\d{15}$/.test(geoid) || !/^G\d{2}$/.test(domain)) continue;
+          const look = styleOf(geoid);
+          if (!look) continue;   // painted maps draw only the blocks that have a value
           const shape = multipolygon.map(polygon => polygon.map(ring => ring.map(pt => map.unproject(
             L.point(x * 256 + pt[0] * scale, y * 256 + pt[1] * scale), zoom))));
-          const feature = L.polygon(shape, {pane: blockPane, renderer, ...blockStyle});
-          feature.bindTooltip("Census block " + geoid, {sticky: true});
+          const feature = L.polygon(shape, {pane: blockPane, renderer, ...look});
+          feature.revaBlock = geoid;
+          feature.revaDomain = domain;
+          feature.bindTooltip(() => paint?.tooltip ? paint.tooltip(geoid) : "Census block " + geoid,
+            {sticky: true, className: "dash-tip", opacity: 1});
           feature.on("click", (event) => {
             L.DomEvent.stopPropagation(event);
-            if (selected) selected.setStyle(blockStyle);
-            selected = feature;
-            feature.setStyle({color: "#145797", opacity: 1, weight: 2.2,
-              fillColor: "#55a7e0", fillOpacity: .27}).bringToFront();
-            const body = elem("div");
-            body.append(elem("strong", "Census block " + geoid),
-              elem("div", domain + " · study block outline"));
-            if ([...domains.options].some(option => option.value === domain)) {
-              const snapshot = elem("button", "Show this domain’s FIM snapshot");
-              snapshot.type = "button";
-              snapshot.addEventListener("click", () => {
-                domains.value = domain;
-                fim.checked = true;
-                showMask();
-              });
-              body.append(snapshot);
-            }
-            blockPopup = L.popup({maxWidth: 260}).setLatLng(event.latlng).setContent(body).openOn(map);
-            selectBlock(geoid, domain);
+            pick(feature, event.latlng);
           });
           group.addLayer(feature);
+          if (geoid === pending) wanted = feature;
         }
         task.layer = group.addTo(map);
+        if (wanted) {
+          pending = null;
+          pick(wanted, null);
+        }
       } catch (error) {
         if (!controller.signal.aborted && tiles.get(key) === task) {
           tiles.delete(key);
@@ -314,18 +428,69 @@
       }
     }
 
+    function hideCoverage() {
+      if (coverage) map.removeLayer(coverage);
+    }
+    // Below block zoom, shade the map tiles that hold blocks so the study area is visible at once.
+    async function showCoverage(activeScope) {
+      try {
+        if (coverageScope !== activeScope) {
+          const codes = activeScope === "all_17" ? Object.keys(catalog.blocks) : [activeScope];
+          const loaded = await Promise.all(codes.map(indexFor));
+          if (scope !== activeScope) return;
+          const sizes = new Map();
+          for (const index of loaded) {
+            for (const [key, entry] of Object.entries(index?.tiles ?? {})) sizes.set(key, (sizes.get(key) ?? 0) + entry[2]);
+          }
+          const most = Math.max(1, ...sizes.values());
+          const group = L.layerGroup();
+          for (const [key, size] of sizes) {
+            const [x, y] = key.split("/").map(Number);
+            const bounds = L.latLngBounds(map.unproject([x * 256, (y + 1) * 256], zoom),
+              map.unproject([(x + 1) * 256, y * 256], zoom));
+            const square = L.rectangle(bounds, {pane: coveragePane, renderer: coverageRenderer, color: "#0f4a96",
+              weight: .6, opacity: .55, fillColor: "#1b64be", fillOpacity: .1 + .45 * Math.sqrt(size / most)});
+            square.bindTooltip("Census blocks here. Click to zoom in.", {sticky: true});
+            square.on("click", event => {
+              L.DomEvent.stopPropagation(event);
+              map.setView(bounds.getCenter(), Math.max(zoom + 1, map.getBoundsZoom(bounds)), {animate: false});
+            });
+            group.addLayer(square);
+          }
+          hideCoverage();
+          coverage = group;
+          coverageScope = activeScope;
+        }
+        if (scope === activeScope && blocks.checked && map.getZoom() < zoom && !paint?.cells) coverage.addTo(map);
+      } catch (error) {
+        blockMessage = error.message;
+        notify();
+      }
+    }
+
     async function syncBlocks() {
+      syncCells();
       if (!scope || !blocks.checked || (scope !== "all_17" && !catalog.blocks[scope])) {
         clearTiles();
+        hideCoverage();
         notify();
         return;
       }
-      if (map.getZoom() < zoom) {
+      if (map.getZoom() < blockZoom()) {
         clearTiles();
-        blockMessage = "Zoom in to level 10 to see individual Census blocks.";
+        if (paint?.cells) {
+          hideCoverage();
+          blockMessage = "Colored squares mark blocks with a modeled flood cost; each takes the color of its " +
+            "highest-cost block. Zoom in, or click a square, to see the blocks.";
+          notify();
+          return;
+        }
+        blockMessage = "Shaded squares show where the Census blocks are. Click a square or a place to zoom in to the blocks.";
         notify();
+        void showCoverage(scope);
         return;
       }
+      hideCoverage();
       const seq = ++refreshing, activeScope = scope;
       try {
         const coords = screenTiles();
@@ -351,7 +516,8 @@
           if (task.layer) map.removeLayer(task.layer);
           tiles.delete(key);
         }
-        blockMessage = visible.length ? "Click a Census block for its GEOID." : coords.length ?
+        blockMessage = visible.length ? (paint ? "Only blocks with a modeled flood cost are drawn. Click one for its details." :
+          "Click a Census block for its GEOID.") : coords.length ?
           "No study blocks in the visible map area." : "Zoom in further to load individual Census blocks.";
         notify();
         const work = visible.filter(t => !tiles.has(t.key));
@@ -363,6 +529,11 @@
         if (seq === refreshing) { blockMessage = error.message; notify(); }
       }
     }
+    function restyle() {
+      for (const task of tiles.values()) task.layer?.eachLayer(f => f.setStyle(styleOf(f.revaBlock) || plain()));
+      if (selected) selected.setStyle(pickedStyle(selected.revaBlock)).bringToFront();
+    }
+    document.addEventListener("reva-basemap", restyle);
     map.on("moveend", () => { if (scope) void syncBlocks(); });
     fim.addEventListener("change", showMask);
     domains.addEventListener("change", showMask);
@@ -384,12 +555,61 @@
       },
       leave() {
         scope = null;
+        pending = null;
+        hideCoverage();
+        syncCells();
         removeImage();
         void showPoints();
         clearTiles();
         wholePacks.clear();
         fimMessage = "";
         notify();
+      },
+      // True when the published block tiles of a state cover this point.
+      async hasBlocksAt(code, lat, lon) {
+        try {
+          const index = await indexFor(code);
+          const p = map.project([lat, lon], zoom);
+          return !!index && Object.hasOwn(index.tiles, Math.floor(p.x / 256) + "/" + Math.floor(p.y / 256));
+        } catch {
+          return false;
+        }
+      },
+      // Color the blocks from a value set, or pass null for plain outlines. next has: key (identity
+      // of the value set), style(geoid) giving path options or false to leave a block out,
+      // tooltip(geoid), selected (path options) and cells {zoom, x, y, cls, colors}.
+      setPaint(next) {
+        const fresh = paint?.key !== next?.key;
+        paint = next;
+        indexCells();
+        if (fresh) {
+          clearTiles();
+          pending = null;
+          if (scope) void syncBlocks();
+          return;
+        }
+        syncCells();
+        restyle();
+      },
+      // Go to a block and select it once its outline has loaded.
+      focus(geoid, latlng) {
+        for (const task of tiles.values()) {
+          let found = null;
+          task.layer?.eachLayer(f => { if (f.revaBlock === geoid) found = f; });
+          if (found) {
+            map.fitBounds(found.getBounds(), {maxZoom: 15, padding: [90, 90], animate: false});
+            pick(found, null);
+            return;
+          }
+        }
+        pending = geoid;
+        map.setView(latlng, Math.max(map.getZoom(), 14), {animate: false});
+      },
+      clearSelection() {
+        if (selected) selected.setStyle(styleOf(selected.revaBlock) || plain());
+        selected = null;
+        if (blockPopup) map.removeLayer(blockPopup);
+        blockPopup = null;
       }
     };
   }

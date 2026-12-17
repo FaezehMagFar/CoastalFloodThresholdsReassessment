@@ -39,8 +39,17 @@
     ...cats.flatMap(cat => [cat + "_disposition", ...endpoints.flatMap(side =>
       ["below", "at_or_above"].flatMap(zone => metricColumns(side, zone, cat)))])];
 
-  async function findBlock(file, id) {
-    if (!/^\d{15}$/.test(id)) throw Error("Enter the full 15-digit Census GEOID, including leading zeros.");
+  function header(line) {
+    const columns = parseLine(line.replace(/^﻿/, ""));
+    if (columns[0] !== "GEOID" || new Set(columns).size !== columns.length ||
+        required.some(field => !columns.includes(field))) {
+      throw Error("This is not the expected REVA block results export.");
+    }
+    return columns;
+  }
+
+  // Read an export line by line. inspect(line) returns a value to stop early.
+  async function scan(file, inspect) {
     const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
     const gzip = magic[0] === 31 && magic[1] === 139;
     if (gzip && typeof DecompressionStream !== "function") {
@@ -49,22 +58,7 @@
     let stream = file.stream();
     if (gzip) stream = stream.pipeThrough(new DecompressionStream("gzip"));
     const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = "", columns;
-    function inspect(line) {
-      line = line.replace(/\r$/, "");
-      if (!columns) {
-        columns = parseLine(line.replace(/^\ufeff/, ""));
-        if (columns[0] !== "GEOID" || new Set(columns).size !== columns.length ||
-            required.some(field => !columns.includes(field))) {
-          throw Error("This is not the expected REVA block results export.");
-        }
-      } else if (line.startsWith(id + ",") || line.startsWith('"' + id + '",')) {
-        const cells = parseLine(line);
-        if (cells.length !== columns.length) throw Error("The matching block row has a malformed shape.");
-        return Object.fromEntries(columns.map((key, i) => [key, cells[i]]));
-      }
-      return null;
-    }
+    let buffer = "";
     try {
       while (true) {
         const next = await reader.read();
@@ -72,18 +66,65 @@
         buffer += next.value;
         let cursor = 0, end;
         while ((end = buffer.indexOf("\n", cursor)) !== -1) {
-          const row = inspect(buffer.slice(cursor, end));
+          const row = inspect(buffer.slice(cursor, end).replace(/\r$/, ""));
           if (row) return row;
           cursor = end + 1;
         }
         buffer = buffer.slice(cursor);
         if (buffer.length > 100000) throw Error("The selected file has an unexpected CSV row length.");
       }
-      return buffer ? inspect(buffer) : null;
+      return buffer ? inspect(buffer.replace(/\r$/, "")) : null;
     } finally {
       await reader.cancel().catch(() => {});
       reader.releaseLock();
     }
+  }
+
+  async function findBlock(file, id) {
+    if (!/^\d{15}$/.test(id)) throw Error("Enter the full 15-digit Census GEOID, including leading zeros.");
+    let columns;
+    return scan(file, line => {
+      if (!columns) {
+        columns = header(line);
+      } else if (line.startsWith(id + ",") || line.startsWith('"' + id + '",')) {
+        const cells = parseLine(line);
+        if (cells.length !== columns.length) throw Error("The matching block row has a malformed shape.");
+        return Object.fromEntries(columns.map((key, i) => [key, cells[i]]));
+      }
+      return null;
+    });
+  }
+
+  // The blocks that carry a modeled cost, for coloring the map. Lower hydraulic bound (path_min).
+  // Returns Map of state FIPS -> {evaluated, rows}; rows maps GEOID -> [total, then below and
+  // at or above for Minor, Moderate, Major]. Missing values are NaN, never zero.
+  async function costBlocks(file) {
+    const states = new Map();
+    let columns, picks, total;
+    const number = text => text === "" || !Number.isFinite(Number(text)) ? NaN : Number(text);
+    await scan(file, line => {
+      if (!columns) {
+        columns = header(line);
+        total = columns.indexOf("path_min_direct");
+        picks = cats.flatMap(cat => ["below", "at_or_above"].map(zone =>
+          columns.indexOf(metricColumns("path_min", zone, cat)[0])));
+      } else if (line) {
+        const cells = parseLine(line);
+        if (cells.length !== columns.length) throw Error("A block row has a malformed shape.");
+        const id = cells[0];
+        if (!/^\d{15}$/.test(id)) throw Error("A block row has no 15-digit GEOID.");
+        const values = Float32Array.from([total, ...picks], i => number(cells[i]));
+        if (Number.isNaN(values[0])) values[0] = values[1] + values[2];
+        if (Number.isNaN(values[0])) return null;
+        const code = id.slice(0, 2);
+        if (!states.has(code)) states.set(code, {evaluated: 0, rows: new Map()});
+        const state = states.get(code);
+        state.evaluated++;
+        if (values[0] > 0) state.rows.set(id, values);
+      }
+      return null;
+    });
+    return states;
   }
 
   function aggregateCSV(data) {
@@ -110,7 +151,7 @@
     }).join(",")).join("\n") + "\n";
   }
 
-  const revaRegionalData = {parseLine, metricColumns, findBlock, aggregateCSV};
+  const revaRegionalData = {parseLine, metricColumns, findBlock, costBlocks, aggregateCSV};
   if (typeof module !== "undefined") module.exports = revaRegionalData;
   if (typeof window !== "undefined") window.REVARegionalData = revaRegionalData;
 }());

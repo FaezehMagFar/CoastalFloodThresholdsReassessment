@@ -942,12 +942,17 @@ def build_risk_presentation_dashboard(
         prefix = escape(regional_assets_url.rstrip("/") + "/", quote=True)
         fmap.get_root().header.add_child(folium.Element(
             f'<link rel="stylesheet" href="{prefix}regional.css?layers=2">\n'
+            f'<link rel="stylesheet" href="{prefix}dashboard.css?v=3">\n'
             f'<script src="{prefix}data.js" defer></script>\n'
             f'<script src="{prefix}footprints.js" defer></script>\n'
             f'<script src="{prefix}regional.js" defer></script>\n'
+            f'<script src="{prefix}block-values.js" defer></script>\n'
+            f'<script src="{prefix}config.js" defer></script>\n'
             f'<script src="{prefix}map-data/catalog.js" defer></script>\n'
-            f'<script src="{prefix}map-layers.js?layers=2" defer></script>\n'
-            f'<script src="{prefix}embed.js" defer></script>'
+            f'<script src="{prefix}map-layers.js?layers=5" defer></script>\n'
+            f'<script src="{prefix}embed.js" defer></script>\n'
+            # dashboard.js redraws the panels and map classes built below; keep it last.
+            f'<script src="{prefix}dashboard.js?v=3" defer></script>'
         ))
 
     script = f"""
