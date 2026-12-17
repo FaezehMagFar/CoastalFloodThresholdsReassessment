@@ -148,3 +148,37 @@ test("all display-only FIM and Census geometry assets are represented", () => {
   assert.equal(blockCount, 1203327);
   assert.equal(pieceCount, 1206249);
 });
+
+test("original project threshold points preserve distinct positions, corrected values and flags", () => {
+  const assets = path.join(dir, "map-data");
+  const data = JSON.parse(fs.readFileSync(path.join(assets, "threshold-points.json"), "utf8"));
+  assert.equal(data.kind, "reva_project_threshold_points_v1");
+  assert.deepEqual(data.sources.map(s => s.column), ["HTF_predicted", "HTF_predicted",
+    "50_Percentile_Bias_Corrected", "50_Percentile_Bias_Corrected"]);
+  assert.deepEqual(data.sources.map(s => s.rows), [390, 562, 4154, 4153]);
+  assert.equal(data.points.length, 5075);
+  assert.equal(new Set(data.points.map(p => p.slice(0, 2).join(","))).size, data.points.length);
+  assert.deepEqual(data.points.find(p => p[0] === -97.63888937 && p[1] === 27.25773194)[2],
+    [0.6283318629599993, null, null]);
+  assert.deepEqual(data.points.find(p => p[0] === -95.212154 && p[1] === 29.725568)[2], [null, 0.85, 1.1]);
+  assert.ok(data.points.some(p => p[2].includes("ambiguous_duplicate_point")));
+  for (const [lon, lat, levels] of data.points) {
+    assert.ok(lon > -100 && lon < -65 && lat > 23 && lat < 47);
+    assert.equal(levels.length, 3);
+  }
+});
+
+test("pooled block routing includes every tile in all 17 states", () => {
+  const assets = path.join(dir, "map-data");
+  const bounds = JSON.parse(fs.readFileSync(path.join(assets, "block-extents.json"), "utf8"));
+  assert.equal(bounds.zoom, 10);
+  assert.equal(Object.keys(bounds.states).length, 17);
+  assert.deepEqual(Object.keys(bounds.states).sort(), Array.from(data.regions.slice(1), r => r.code).sort());
+  for (const [code, [x0, y0, x1, y1]] of Object.entries(bounds.states)) {
+    const index = JSON.parse(fs.readFileSync(path.join(assets, "blocks", code, "index.json"), "utf8"));
+    for (const key of Object.keys(index.tiles)) {
+      const [x, y] = key.split("/").map(Number);
+      assert.ok(x >= x0 && x <= x1 && y >= y0 && y <= y1, code + " tile " + key);
+    }
+  }
+});

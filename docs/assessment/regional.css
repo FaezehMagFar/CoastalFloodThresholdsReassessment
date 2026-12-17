@@ -51,6 +51,9 @@ html.reva-integrated, html.reva-integrated body {
 .reva-layer-controls select { width: auto; max-width: min(100%, 220px); }
 .reva-layer-controls button { margin: 0; }
 .reva-layer-controls p { flex-basis: 100%; margin: 0; }
+.reva-threshold-key:not([hidden]) { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 3px 12px; margin: 0; }
+.reva-threshold-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.reva-threshold-key i { width: 9px; height: 9px; border-radius: 50%; outline: 1px solid var(--reva-muted); }
 .reva-state-mode .reva-state-tools { display: flex !important; }
 .reva-workbench:not(.reva-state-mode) .reva-state-tools { display: none !important; }
 .reva-state-heading { margin: 0 0 4px; font-size: 16px; line-height: 1.24; color: var(--reva-heading); }

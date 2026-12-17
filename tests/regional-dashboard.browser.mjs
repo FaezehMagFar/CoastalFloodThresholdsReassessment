@@ -33,7 +33,7 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const dashboardURL = "http://127.0.0.1:" + server.address().port + "/index.html";
+const dashboardURL = process.argv[3] || "http://127.0.0.1:" + server.address().port + "/index.html";
 const browser = spawn(browserPath, [
   "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
   "--disable-background-networking", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"
@@ -114,7 +114,7 @@ for (let i = 0; i < 180; i++) {
     "a real archived FIM snapshot loaded");
   await e('fetch("assessment/map-data/blocks/12/index.json").then(r=>r.json()).then(j=>{ const [x,y]=Object.keys(j.tiles)[0].split("/").map(Number);riskMap.setView(riskMap.unproject(L.point((x+.5)*256,(y+.5)*256),10),12,{animate:false,reset:true}); });');
   assert.equal(await e('riskMap.getZoom()'), 12, "The tested viewport is at block-inspection zoom");
-  await e('document.querySelector("#reva-show-blocks").click();');
+  assert.ok(await e('document.querySelector("#reva-show-blocks").checked'), "blocks enabled by default in regional views");
   for (let i = 0; i < 65; i++) {
     if (await e('(()=>{let seen=false;riskMap.eachLayer(l=>{if(l instanceof L.Polygon && l.options?.pane==="reva-census-blocks")seen=true;});return seen;})()')) break;
     await delay(75);
@@ -152,6 +152,30 @@ for (let i = 0; i < 180; i++) {
   assert.match(block, /Missing or conflicting original threshold/);
   assert.match(block, /Not estimated/);
 
+  await e('selectRiskCity("reva-state:all_17");document.querySelector("#reva-show-threshold-points").click();void 0;');
+  for (let i = 0; i < 75; i++) {
+    if (await e('document.querySelector(".reva-threshold-key").nextElementSibling.textContent.includes("corrected 50th")')) break;
+    await delay(60);
+  }
+  const counts = await e('(()=>{let counts={};riskMap.eachLayer(l=>{if(l.options?.pane==="reva-threshold-points"&&l instanceof L.CircleMarker){const c=l.options.fillColor;counts[c]=(counts[c]||0)+1;}});return counts;})()');
+  assert.deepEqual(counts, {"#4daf4a":947, "#f0ad00":4132, "#d53e4f":4132},
+    "the entire approved source grid is displayed with the three pilot-city colors");
+  await e('riskMap.setView([29.725568,-95.212154],8,{animate:false});riskMap.eachLayer(l=>{if(l.options?.pane==="reva-threshold-points"&&l instanceof L.CircleMarker&&l.options.fillColor==="#f0ad00"&&l.getLatLng().lat===29.725568&&l.getLatLng().lng===-95.212154)l.fire("click");});void 0;');
+  const point = await e('riskMap._popup?.getContent()?.textContent');
+  assert.match(point, /Moderate: 0\.85 m/);
+  assert.match(point, /Major: 1\.1 m/);
+  assert.match(point, /not independently verified/);
+  await e('document.querySelector("#reva-show-threshold-points").click();void 0;');
+  for (const code of ["12", "48"]) {
+    await e('fetch("assessment/map-data/blocks/'+code+'/index.json").then(r=>r.json()).then(j=>{const [x,y]=Object.keys(j.tiles)[0].split("/").map(Number);riskMap.setView(riskMap.unproject(L.point((x+.5)*256,(y+.5)*256),10),12,{animate:false,reset:true});});');
+    const click = '(()=>{let hit=false;riskMap.eachLayer(l=>{if(!hit&&l instanceof L.Polygon&&l.options?.pane==="reva-census-blocks"&&l.getTooltip()?.getContent()?.startsWith("Census block '+code+'")){hit=true;l.fire("click",{latlng:l.getBounds().getCenter()});}});return hit;})()';
+    let hit = false;
+    for (let i = 0; i < 75 && !hit; i++) { hit = await e(click); if (!hit) await delay(60); }
+    assert.ok(hit, "real Census block is selectable in pooled view, state " + code);
+    assert.match(await e('document.querySelector("#reva-state-block-geoid").value'), new RegExp("^"+code+"\\d{13}$"));
+    assert.equal(await e('document.querySelector("#risk-city-select").value'), "reva-state:all_17");
+  }
+
   await e('document.querySelector("#risk-city-select").value = "Boston"; document.querySelector("#risk-city-select").dispatchEvent(new Event("change"));');
   await e('riskLayers.Boston.blocks.getLayers().find(layer => layer.feature?.properties?.risk_status === "computed")?.fire("click"); void 0;');
   assert.match(await e('document.querySelector(".risk-curve-heading").textContent'), /Boston/);
@@ -167,7 +191,7 @@ for (let i = 0; i < 180; i++) {
   assert.ok(await e("document.documentElement.scrollWidth <= 375"), "responsive page has no horizontal overflow");
   assert.match(await e('document.querySelector(".reva-state-graphs").textContent'), /All 17 states/);
   assert.deepEqual(problems, []);
-  console.log("PASS: Florida state graphs, real FIM overlay, clickable Census blocks, private lookup, Boston block graphs and mobile layout.");
+  console.log("PASS: regional graphs, FIM, original threshold points, statewide and pooled blocks, private lookup, original Boston graphs and mobile layout.");
 
 } finally {
   if (ws?.readyState === WebSocket.OPEN && shutdown) await shutdown();
